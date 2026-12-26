@@ -1,0 +1,589 @@
+import { makeRider, dressRider, appearance } from './appearance.js';
+import * as T from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
+import { clone } from './vendor/utils/SkeletonUtils.js';
+import { createCityIntro } from './city-intro.js';
+import { createRaceClient } from './race-client.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('scene');
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+} catch {
+  $('message').textContent = 'Este juego necesita un navegador con gráficos 3D habilitados.';
+  $('start').disabled = true;
+  throw new Error('No se pudo iniciar la escena 3D');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.outputColorSpace = T.SRGBColorSpace;
+const scene = new T.Scene();
+scene.background = new T.Color(0xb9d8d5);
+scene.fog = new T.Fog(0xb9d8d5, 35, 100);
+const camera = new T.PerspectiveCamera(42, 1, 0.1, 150);
+scene.add(new T.HemisphereLight(0xfff1d5, 0x8b9b91, 2.1));
+const sun = new T.DirectionalLight(0xffe2aa, 2.5);
+sun.position.set(-12, 25, 13);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 25, bottom: -25, near: 1, far: 85 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+const mats = new Map();
+function material(color) {
+  if (!mats.has(color)) mats.set(color, new T.MeshStandardMaterial({ color, roughness: .88 }));
+  return mats.get(color);
+}
+function mesh(parent, geometry, color, x, y, z, shadow = true) {
+  const m = new T.Mesh(geometry, material(color));
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function box(p, c, x, y, z, a, b, d, s = true) {
+  return mesh(p, new T.BoxGeometry(a, b, d), c, x, y, z, s);
+}
+function oval(p, c, x, y, z, a, b, d) {
+  const m = mesh(p, new T.SphereGeometry(1, 12, 9), c, x, y, z);
+  m.scale.set(a, b, d);
+  return m;
+}
+function rod(p, c, a, b, r, r2 = r) {
+  const start = new T.Vector3(...a), end = new T.Vector3(...b);
+  const delta = end.clone().sub(start);
+  const m = mesh(p, new T.CylinderGeometry(r2, r, delta.length(), 8), c, 0, 0, 0);
+  m.position.copy(start).addScaledVector(delta, .5);
+  m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize());
+  return m;
+}
+function group(parent) { const g = new T.Group(); parent.add(g); return g; }
+let seed = 8421;
+function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const wood = 0x72503a, darkWood = 0x493323, tile = 0x9f5235, plaster = 0xe8d6b4;
+box(scene, 0xb19770, 0, -.24, 0, 150, .4, 90, false);
+box(scene, 0xb99970, 0, -.025, 0, 90, .05, 9, false);
+box(scene, 0xcab394, 0, .06, -5.15, 90, .17, 1.5);
+box(scene, 0xcab394, 0, .06, 5.15, 90, .17, 1.5);
+// Small patches of earth give the unpaved street a varied surface.
+const flecks = new T.InstancedMesh(new T.CircleGeometry(1, 6), material(0xad8c63), 900);
+const dummy = new T.Object3D();
+for (let i = 0; i < 900; i++) {
+  dummy.position.set(random() * 88 - 44, .006, random() * 8.7 - 4.35);
+  dummy.rotation.set(-Math.PI / 2, 0, random() * Math.PI);
+  dummy.scale.set(.025 + random() * .12, .015 + random() * .045, 1);
+  dummy.updateMatrix(); flecks.setMatrixAt(i, dummy.matrix);
+}
+flecks.receiveShadow = true; scene.add(flecks);
+function roof(p, width, depth, height, color) {
+  const slope = .30;
+  for (const side of [-1, 1]) {
+    const panel = box(p, color, 0, height + depth * slope / 4, side * depth / 4,
+      width + .8, .16, depth / 2 + .45);
+    panel.rotation.x = side * Math.atan(slope);
+    for (let z = .2; z < depth / 2 + .15; z += .42) {
+      const line = box(p, 0x86442e, 0, height + (depth / 2 - z) * slope + .09,
+        side * z, width + .8, .045, .045, false);
+      line.rotation.x = side * Math.atan(slope);
+    }
+  }
+  box(p, 0x83432f, 0, height + depth * slope / 2 + .09, 0, width + .9, .17, .23);
+}
+function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
+  const p = group(scene); p.position.set(x, 0, z);
+  if (facing < 0) p.rotation.y = Math.PI;
+  box(p, color, 0, height / 2, 0, width, height, depth);
+  const front = depth / 2;
+  box(p, 0xa37955, 0, .22, front + .025, width, .44, .08);
+  const count = Math.max(2, Math.floor(width / 2.5));
+  for (let i = 0; i < count; i++) {
+    const xx = -width / 2 + (i + .5) * width / count;
+    box(p, darkWood, xx, 1.42, front + .05, .95, 2.4, .12);
+    box(p, wood, xx, 2.65, front + .10, 1.15, .13, .17);
+    for (let k = -1; k <= 1; k++) box(p, 0x805b40, xx + k * .25, 1.42, front + .12, .035, 2.25, .04, false);
+    if (altillo) {
+      box(p, darkWood, xx, height - .95, front + .07, .9, 1.25, .13);
+      box(p, 0xb29268, xx, height - .27, front + .13, 1.12, .12, .18);
+    }
+  }
+  roof(p, width, depth, height, tile);
+  const veranda = altillo ? 1.7 : .9;
+  const porchY = altillo ? 3.1 : 2.8;
+  box(p, 0xb39a74, 0, .14, front + veranda / 2, width + .2, .22, veranda);
+  const awning = box(p, tile, 0, porchY + .2, front + veranda / 2, width + .65, .15, veranda + .4);
+  awning.rotation.x = .13;
+  for (let xx = -width / 2; xx <= width / 2 + .01; xx += width / Math.ceil(width / 2.1)) {
+    box(p, wood, xx, porchY / 2, front + veranda - .1, .15, porchY, .15);
+    box(p, 0x87684a, xx, porchY - .18, front + veranda - .1, .26, .22, .26);
+  }
+  if (altillo) {
+    box(p, wood, 0, 1.04, front + veranda - .1, width, .12, .13);
+    for (let xx = -width / 2; xx < width / 2; xx += .32)
+      box(p, wood, xx, .63, front + veranda - .1, .07, .8, .07);
+  }
+  return p;
+}
+house(0, -9.1, 17, 4.2, 5.5, plaster, true);
+house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
+house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
+house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
+house(30, -8.7, 13, 4.4, 3.4, 0xd8b895);
+house(-24, 20, 15, 4, 3.5, 0xd4b288, false, -1);
+house(0, 21, 17, 4, 3.5, 0xe3c9a3, false, -1);
+house(23, 20, 16, 4, 3.5, 0xc9a77d, false, -1);
+function tree(x, z, scale = 1) {
+  const p = group(scene); p.position.set(x, 0, z); p.scale.setScalar(scale);
+  rod(p, wood, [0, 0, 0], [0, 2.8, 0], .18, .12);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.256;
+    oval(p, i % 2 ? 0x647d4a : 0x748a51, Math.cos(a) * .8, 3 + random(), Math.sin(a) * .7, 1.05, 1.1, .95);
+  }
+}
+[-35,-22,11,25,37].forEach(x => tree(x, -5.7, .8 + random() * .2));
+// A small crowd in period-inspired clothes.
+const people = [];
+function person(x, z, index, elevation = .16) {
+  const p = group(scene); p.position.set(x, elevation, z);
+  const cloth = [0xd3c2a0,0x64716b,0xa95840,0x8e8267,0xe7d6b3][index % 5];
+  const skin = [0xb97e55,0x9f6849,0xd19b72][index % 3];
+  const skirt = index % 3 === 0;
+  if (skirt) mesh(p, new T.CylinderGeometry(.19,.34,.75,10), cloth, 0, .53, 0);
+  else for (const side of [-1,1]) rod(p, 0x51483b, [side*.1,.12,0],[side*.1,.86,0],.075);
+  oval(p, cloth, 0, 1.01, 0, .24, .34, .15);
+  oval(p, skin, 0, 1.46, 0, .15, .19, .15);
+  for (const side of [-1,1]) rod(p, cloth, [side*.19,1.19,0],[side*.27,.82,.04],.07);
+  if (index % 2 === 0 && elevation < 1) {
+    mesh(p, new T.CylinderGeometry(.27,.27,.035,14), 0xb69a65, 0, 1.61, 0);
+    mesh(p, new T.CylinderGeometry(.13,.17,.14,12), 0xb69a65, 0, 1.68, 0);
+  }
+  if(elevation>1) {
+    oval(p,0x493328,0,1.57,-.04,.16,.12,.15);
+    oval(p,0x493328,0,1.62,-.14,.09,.09,.09);
+    oval(p,0xc5ad87,0,1.22,0,.25,.11,.17);
+  }
+  p.rotation.y = Math.PI * .1;
+  people.push(p);
+}
+for (let i = 0; i < 40; i++) {
+  const x = -35 + i * 1.8;
+  if (i % 7 !== 0) person(x, -4.65 - random() * .55, i);
+}
+// The raised gallery faces the street where the sortija takes place.
+box(scene, wood, 0, 3.35, -5.85, 17, .16, 1.75);
+box(scene, wood, 0, 4.36, -5.04, 17, .10, .10);
+for (let x=-8.3; x<8.4; x+=.34) box(scene, wood, x, 3.88, -5.04, .065, .94, .065);
+person(-3.4, -5.53, 0, 3.44);
+person(-1.7, -5.53, 3, 3.44);
+person(.2, -5.53, 6, 3.44);
+person(2.1, -5.53, 9, 3.44);
+function marketStall(x) {
+  const p=group(scene); p.position.set(x,.15,-4.8);
+  box(p, wood, 0,.75,0, 1.8,.12,.7);
+  for(const dx of [-.72,.72]) {
+    box(p, darkWood, dx,.36,0,.09,.72,.55);
+    box(p, wood, dx,1.35,-.25,.07,1.4,.07);
+  }
+  for(let i=0;i<8;i++) {
+    const awning=box(p, i%2 ? 0xe4c894 : 0xa8583b, -.91+i*.26,2.05,0,.26,.07,1.05);
+    awning.rotation.x=.12;
+  }
+  for(let i=0;i<10;i++) oval(p,[0xd59d39,0x9baf58,0xc9693c][i%3],
+    -.69+(i%5)*.33,.89, i<5?-.15:.15,.12,.11,.12);
+}
+marketStall(-18); marketStall(11);
+// Neighbours compare their favourites with small tokens beside a stall.
+for(const x of [-15.7,-14.9,-14.1]) {
+  for(let j=0;j<3;j++) {
+    const coin=mesh(scene,new T.CylinderGeometry(.065,.065,.018,12),0xc89b46,x,.93+j*.021,-4.45);
+    coin.rotation.z=.04*j;
+  }
+}
+const rings = [];
+const lanes = [-2.7, -1.35, 0, 1.35, 2.7];
+const positions = [-12, 2, 16];
+for (const x of positions) {
+  for (const z of [-4.2,4.2]) {
+    rod(scene, wood, [x,0,z],[x,4.4,z],.085);
+    oval(scene, 0xb99761, x, 4.43, z, .14,.14,.14);
+  }
+  rod(scene, darkWood, [x,4.32,-4.2],[x,4.32,4.2],.023);
+  rings.push(lanes.map(z => {
+    rod(scene, darkWood, [x,4.32,z],[x,2.65,z],.018);
+    const ring = mesh(scene, new T.TorusGeometry(.23,.045,9,24), 0xeab64e, x, 2.42, z);
+    ring.rotation.y = Math.PI / 2;
+    return ring;
+  }));
+}
+// Rider and lance remain available even while the Tripo model is loading.
+const horse = group(scene);
+const mount = group(horse);
+const fallback = group(mount);
+const chestnut = 0x925331, mane = 0x412b21;
+oval(fallback, chestnut, 0, 1.07, 0, .82,.39,.32);
+const neck = oval(fallback, chestnut, .62, 1.38, 0, .24,.52,.23);
+neck.rotation.z = -.44;
+oval(fallback, chestnut, .87, 1.68, 0, .34,.23,.21);
+oval(fallback, 0x805139, 1.08, 1.58, 0, .24,.15,.18);
+for (const z of [-.12,.12]) {
+  const ear = mesh(fallback, new T.ConeGeometry(.075,.24,7), chestnut, .78,1.91,z);
+  ear.rotation.z = -.2;
+  oval(fallback, 0x201d16, .96,1.73,z*1.65,.045,.045,.03);
+}
+rod(fallback, mane, [.4,1.35,0],[.72,1.81,0],.11,.07);
+rod(fallback, mane, [-.73,1.2,0],[-1.02,.67,0],.075,.11);
+box(fallback, 0x593b29, -.08, 1.4, 0, .74,.12,.54);
+box(fallback, 0xb48244, -.08, 1.47, 0, .57,.08,.49);
+const legs = [];
+for (const x of [-.5,.48]) for (const z of [-.22,.22]) {
+  const leg = group(fallback); leg.position.set(x, .99, z);
+  rod(leg, chestnut, [0,0,0],[.04,-.48,0],.115,.075);
+  rod(leg, 0x75442c, [.04,-.48,0],[0,-.9,0],.07,.045);
+  box(leg, mane, .04,-.94,0,.19,.13,.14);
+  legs.push(leg);
+}
+const rider = makeRider();
+horse.add(rider);
+let selectedAppearance = appearance();
+dressRider(rider, selectedAppearance);
+function readAppearance() {
+  return appearance({sex:$('rider-sex').value,color:$('rider-color').value});
+}
+function updateAppearance() {
+  selectedAppearance=readAppearance();
+  dressRider(rider,selectedAppearance);
+}
+$('rider-sex').addEventListener('change',updateAppearance);
+$('rider-color').addEventListener('change',updateAppearance);
+const lance = group(horse);
+lance.position.set(.36,1.85,.06);
+rod(lance, 0x8c613a, [-.3,0,0],[1.85,0,0],.025,.018);
+oval(lance, 0xd1a458, 1.85,0,0,.045,.045,.045);
+const reticle = document.createElement('div');
+reticle.className = 'reticle';
+canvas.parentElement.append(reticle);
+let horseMixer, horseClip, tripoHorse;
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const crowdMixers = [];
+loader.load('./assets/publico-cruceno.glb', gltf => {
+  // The Tripo figure supplies a walk cycle for a few spectators.
+  const bounds = new T.Box3().setFromObject(gltf.scene);
+  const size = bounds.getSize(new T.Vector3());
+  const center = bounds.getCenter(new T.Vector3());
+  const makeFigure = () => {
+    const outer = new T.Group();
+    const inner = new T.Group();
+    const model = clone(gltf.scene);
+    inner.position.set(-center.x, -bounds.min.y, -center.z);
+    inner.add(model); outer.add(inner);
+    outer.scale.setScalar(1.68 / Math.max(size.y, .001));
+    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return { outer, model };
+  };
+  for (const i of [3, 9, 15, 21, 27]) {
+    if (!people[i]) continue;
+    const old = people[i];
+    const { outer, model } = makeFigure();
+    outer.position.copy(old.position);
+    outer.rotation.y = i % 2 ? Math.PI / 5 : -Math.PI / 5;
+    scene.remove(old); scene.add(outer);
+    people[i] = outer;
+    if (gltf.animations.length) {
+      const mixer = new T.AnimationMixer(model);
+      const action = mixer.clipAction(gltf.animations[0]);
+      action.play(); action.time = i * .27; action.timeScale = .28;
+      crowdMixers.push(mixer);
+    }
+  }
+
+}, undefined, () => { /* Procedural figures remain visible. */ });
+loader.load('./assets/caballo-sortija.glb', gltf => {
+  const model = gltf.scene;
+  const bounds = new T.Box3().setFromObject(model);
+  const size = bounds.getSize(new T.Vector3());
+  const center = bounds.getCenter(new T.Vector3());
+  const holder = group(mount);
+  const normalized = group(holder);
+  normalized.position.set(-center.x, -bounds.min.y, -center.z);
+  normalized.add(model);
+  holder.scale.setScalar(1.65 / Math.max(size.y, .001));
+  holder.rotation.y = Math.PI / 2;
+  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  if (gltf.animations.length) {
+    horseMixer = new T.AnimationMixer(model);
+    horseClip = gltf.animations[0];
+    horseMixer.clipAction(horseClip).play();
+  }
+  tripoHorse = holder;
+  fallback.visible = false;
+}, undefined, () => { fallback.visible = true; });
+
+const state = { running: false, finished: false, x: -6, score: 0, hits: 0, elapsed: 0, aim: 2.42, lane: 0, phase:'idle' };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let snapshot = null, ownId = '', sprint = false, view = 'street', lastSync = 0;
+const rivals = new Map();
+const client = createRaceClient(onRace);
+function onRace(race, id) {
+  if (race.phase === 'error') {
+    state.running=false; state.phase='idle'; $('message').textContent=race.error;
+    $('start').disabled=false; $('start').textContent='Anotarme'; return;
+  }
+  snapshot=race; ownId=id; lastSync=performance.now();
+  const me=race.players.find(p=>p.id===id);
+  state.phase=race.phase; state.running=race.phase==='running';
+  state.finished=race.phase==='finished';
+  $('thrust').disabled=!state.running;
+  $('sprint-button').disabled=!state.running;
+  $('rider-name').disabled=true;
+  $('rider-sex').disabled=true; $('rider-color').disabled=true;
+  if (race.phase==='waiting' || race.phase==='queued') {
+    state.x=-6; state.score=0; state.hits=0; state.elapsed=0;
+    $('start').disabled=false; $('start').textContent='Retirar anotación';
+    $('control-title').textContent=race.phase==='queued' ? 'En espera de la próxima carrera' : 'Anotado en la calle';
+    $('message').textContent=race.phase==='queued' ? 'Turno '+race.queue_position+' · disfrutá la carrera' :
+      'Salida en '+Math.ceil(race.countdown)+' s · '+race.players.length+'/5 jinetes';
+  } else if (state.running && me) {
+    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
+    state.lane=lanes[race.players.indexOf(me)] ?? 0;
+    $('start').disabled=true; $('start').textContent='En carrera';
+    $('control-title').textContent='Ensartá las sortijas';
+    $('message').textContent='Apuntá y pulsá espacio al acercarte';
+  } else if (state.finished && me && !$('results').open) {
+    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
+    showResults(race);
+  }
+  updateHud();
+}
+function showResults(race) {
+  const ranking=$('ranking'); ranking.replaceChildren();
+  const sorted=[...race.players].sort((a,b)=>b.score-a.score || a.elapsed-b.elapsed);
+  sorted.forEach((p,i)=>{
+    const row=document.createElement('p');
+    row.textContent=(i+1)+'. '+p.name+(p.bot?' · rival automático':'')+' · '+p.score+' puntos · '+p.elapsed.toFixed(1)+' s';
+    ranking.append(row);
+  });
+  $('results').showModal();
+}
+function updateHud() {
+  $('score').textContent = String(state.score).padStart(3,'0');
+  $('hits').textContent = state.hits + ' / 3';
+  $('timer').textContent = state.running || state.finished ? state.elapsed.toFixed(1) + ' s' : '—';
+  $('progress-bar').style.width = clamp((state.x + 26) / 52 * 100, 0, 100) + '%';
+}
+let thrustUntil = 0;
+function thrust() {
+  if (!state.running) return;
+  thrustUntil = performance.now() + 260;
+  client.action(state.aim,sprint,true);
+}
+$('start').onclick = async () => {
+  if (['waiting','queued'].includes(state.phase)) return resetStreet();
+  $('start').disabled=true;
+  try {await client.join($('rider-name').value.trim() || 'Jinete', selectedAppearance);}
+  catch(e){$('message').textContent=e.message; $('start').disabled=false;}
+};
+async function resetStreet() {
+  await client.leave(); snapshot=null; ownId=''; sprint=false;
+  Object.assign(state,{phase:'idle',running:false,finished:false,x:-6,score:0,hits:0,elapsed:0,lane:0,aim:2.42});
+  $('start').disabled=false; $('start').textContent='Anotarme'; $('rider-name').disabled=false;
+  $('rider-sex').disabled=false; $('rider-color').disabled=false;
+  $('thrust').disabled=true; $('sprint-button').disabled=true;
+  $('control-title').textContent='Jinetes frente al Altillo';
+  $('message').textContent='Anotate junto a los caballos';
+  updateHud();
+}
+$('again').onclick=()=>{$('results').close();resetStreet();};
+$('results').querySelector('.close').onclick=()=>{$('results').close();resetStreet();};
+$('results').addEventListener('cancel',()=>resetStreet());
+$('thrust').onclick = thrust;
+canvas.addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect();
+  state.aim = 2.85 - clamp((e.clientY - r.top) / r.height, 0, 1) * .95;
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    const r = canvas.getBoundingClientRect();
+    state.aim = 2.85 - clamp((e.clientY - r.top) / r.height, 0, 1) * .95;
+  }
+});
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  if (['Space','ArrowUp','ArrowDown'].includes(e.code) && state.running) {
+    e.preventDefault();
+    if (e.code === 'Space' && !e.repeat) thrust();
+    if (e.code === 'ArrowUp') state.aim = clamp(state.aim + .06, 1.9, 2.85);
+    if (e.code === 'ArrowDown') state.aim = clamp(state.aim - .06, 1.9, 2.85);
+  }
+  if (e.code==='ShiftLeft' && state.running && !sprint) {
+    sprint=true; client.action(state.aim,true);
+  }
+});
+document.addEventListener('keyup',e=>{
+  if(e.code==='ShiftLeft' && sprint){sprint=false;client.action(state.aim,false);}
+});
+const sprintButton=$('sprint-button');
+sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();sprintButton.setPointerCapture(e.pointerId);sprint=true;client.action(state.aim,true);});
+for(const event of ['pointerup','pointercancel']) sprintButton.addEventListener(event,()=>{sprint=false;client.action(state.aim,false);});
+for (const [button, dialog] of [['rules-button','rules'],['map-button','map'],['history-button','history'],['resident-1','history'],['resident-2','history']]) {
+  $(button).onclick = () => { $(dialog).showModal(); };
+  $(dialog).querySelector('.close').onclick = () => $(dialog).close();
+}
+$('street-view').onclick=()=>{view='street';};
+$('balcony-view').onclick=()=>{view='balcony';};
+const places = [
+  {name:'Altillo Beni',lat:-17.78307,lon:-63.18025,color:'#e8ad61'},
+  {name:'Plaza 24 de Septiembre',lat:-17.78329,lon:-63.18212,color:'#8bc6a0'},
+  {name:'Parque El Arenal',lat:-17.77804,lon:-63.18058,color:'#8bc6a0'}
+];
+// Local equirectangular projection, north at the top.
+function project(lat,lon) {
+  return [200 + (lon + 63.1812) * 74130, 300 - (lat + 17.7810) * 77924];
+}
+const markers = places.map((p,i) => {
+  const [x,y] = project(p.lat,p.lon);
+  const tx = i === 0 ? x+9 : x-8;
+  const anchor = i === 0 ? 'start' : 'end';
+  return '<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+p.color+'" stroke="#17251f" stroke-width="2"/><text x="'+tx+'" y="'+(y-9)+'" text-anchor="'+anchor+'" fill="#fff1d6" font-size="11" font-weight="600">'+p.name+'</text>';
+}).join('');
+$('map-graphic').innerHTML = '<svg viewBox="0 0 400 600" role="img" aria-label="Mapa de calles del centro de Santa Cruz"><rect width="400" height="600" fill="#34473b"/><g id="osm-features"></g><text x="368" y="24" fill="#f5e7c9" font-size="14">N ↑</text>'+markers+'</svg>';
+fetch('./assets/centro.json').then(r => {
+  if (!r.ok) throw new Error('Mapa no disponible');
+  return r.json();
+}).then(data => {
+  const layer = $('osm-features');
+  for (const kind of ['building','park','road']) {
+    for (const f of data.features.filter(f => f.kind === kind)) {
+      const points = f.points.map(([lat,lon]) => project(lat,lon).map(v => v.toFixed(1)).join(',')).join(' ');
+      const node = document.createElementNS('http://www.w3.org/2000/svg', kind === 'road' ? 'polyline' : 'polygon');
+      node.setAttribute('points', points);
+      node.setAttribute('fill', kind === 'building' ? '#50634f' : kind === 'park' ? '#63885c' : 'none');
+      if (kind === 'road') {
+        node.setAttribute('stroke', f.name === 'Calle Beni' ? '#d3a263' : '#89927b');
+        node.setAttribute('stroke-width', f.name === 'Calle Beni' ? '3.5' : '2.4');
+      }
+      layer.append(node);
+    }
+  }
+}).catch(() => { $('map-graphic').insertAdjacentText('beforeend', 'No se pudieron cargar las calles.'); });
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas);
+resize();
+let last = 0, clock = 0;
+const projected = new T.Vector3();
+const aerial = createCityIntro();
+let intro = true, introTime = 0, watched = null;
+const introLabels=[...$('intro-labels').children];
+$('skip-intro').onclick=()=>{intro=false;};
+setInterval(async()=>{
+  if(state.phase==='idle' || state.phase==='finished') watched=await client.current();
+},1500);
+function actor(key) {
+  if(!rivals.has(key)) {
+    const copy=clone(horse); scene.add(copy);
+    let mixer=null;
+    if(horseClip) {mixer=new T.AnimationMixer(copy);mixer.clipAction(horseClip).play();}
+    rivals.set(key,{copy,mixer});
+  }
+  return rivals.get(key);
+}
+const balconyPoints=[[-3.4,5.3,-5.53],[2.1,5.3,-5.53]];
+function placeLabel(node, point) {
+  projected.set(...point).project(camera);
+  const visible=projected.z<1 && projected.x>-1 && projected.x<1 && projected.y>-1 && projected.y<1;
+  node.style.display=visible?'block':'none';
+  node.style.left=(projected.x*.5+.5)*100+'%';
+  node.style.top=(-projected.y*.5+.5)*100+'%';
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = last ? Math.min((now-last)/1000, .05) : 0;
+  last = now; clock += dt;
+  introTime+=dt;
+  if(introTime>7) intro=false;
+  $('skip-intro').style.display=intro?'block':'none';
+  $('intro-labels').style.display=intro?'block':'none';
+  $('view-controls').style.display=!intro && !state.running?'flex':'none';
+  $('street-labels').style.display=!intro && !state.running && view==='street'?'block':'none';
+  if(intro) {
+    document.querySelector('.stage-tag').textContent='VISTA AÉREA · ANILLOS ESQUEMÁTICOS';
+    $('message').textContent='Santa Cruz de la Sierra · De los anillos a la calle Beni';
+    $('start').disabled=true;
+    const points=aerial.render(renderer,introTime,camera.aspect);
+    introLabels.forEach((node,i)=>{
+      const p=points[i];node.style.display=p.z<1&&Math.abs(p.x)<.93&&Math.abs(p.y)<.93?'block':'none';
+      node.style.left=(p.x*.5+.5)*100+'%';node.style.top=(-p.y*.5+.5)*100+'%';
+    });
+    return;
+  }
+  document.querySelector('.stage-tag').textContent='● CALLE BENI · RECREACIÓN';
+  if($('start').disabled && state.phase==='idle') {
+    $('start').disabled=false;
+    $('message').textContent='Anotate junto a los caballos';
+    $('control-title').textContent='Jinetes frente al Altillo';
+  }
+  const paused = false;
+  const moving = state.running;
+  const gait = clock * (moving ? 10 : 2);
+  const elapsedSync=clamp((now-lastSync)/1000,0,.18);
+  const ownX=state.running ? Math.min(26,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
+  const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
+  horse.visible=!observed;
+  horse.position.set(ownX, 0, state.running ? state.lane : 0);
+  const visibleKeys=new Set();
+  const racers=observed ? observed.players : state.running ? snapshot.players : [];
+  racers.forEach((p,i)=>{
+    if(!observed && p.id===ownId) return;
+    const a=actor(p.id); visibleKeys.add(p.id);
+    if(a.look!==JSON.stringify(p.appearance)) {dressRider(a.copy,p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
+    a.copy.visible=true; a.copy.position.set(p.x,0,lanes[i]??0);
+    if(a.mixer)a.mixer.update(dt*2.1);
+  });
+  if(!state.running && !observed) {
+    for(const [i,x,z] of [[0,-3,1.35],[1,-10,-1.35]]) {
+      const key='preview'+i, a=actor(key);visibleKeys.add(key);
+      a.copy.visible=true;a.copy.position.set(x,0,z);
+      if(!a.look) {dressRider(a.copy,{sex:i?'mujer':'hombre',color:i?'rojo':'azul'});a.look='preview';}
+      if(a.mixer)a.mixer.update(dt*.25);
+    }
+  }
+  rivals.forEach((a,key)=>{if(!visibleKeys.has(key))a.copy.visible=false;});
+  rings.forEach((row,ri)=>row.forEach((ring,li)=>{
+    const list=observed?.players || (state.running?snapshot?.players:[]) || [];
+    const count=list.length || 1;
+    ring.visible=li<count && !list[li]?.attempts?.includes(ri);
+  }));
+  mount.position.y = moving ? Math.abs(Math.sin(gait)) * .035 : 0;
+  rider.position.y = moving ? Math.abs(Math.sin(gait)) * .04 : 0;
+  legs.forEach((leg,i) => { leg.rotation.z = moving ? Math.sin(gait + [0,Math.PI,Math.PI,0][i]) * .52 : 0; });
+  if (horseMixer && !paused) horseMixer.update(dt * (moving ? 2.1 : .25));
+  const thrusting = performance.now() < thrustUntil;
+  const angle = Math.atan2(state.aim - 1.85, 1.85);
+  lance.rotation.z = angle;
+  lance.position.x = thrusting ? .65 : .36;
+  people.forEach((p,i) => { p.rotation.z = Math.sin(clock*1.4+i) * .018; });
+  crowdMixers.forEach(m => { if (!paused) m.update(dt); });
+  const focus=observed ? observed.players.reduce((s,p)=>s+p.x,0)/observed.players.length : ownX;
+  if(!state.running && view==='balcony') {
+    camera.position.set(focus-3.5,5.25,-4.45);
+    camera.lookAt(focus+1.4,1.35,.2);
+  } else {
+    camera.position.set(focus-4.2,3.15+Math.sin(clock*.7)*.06,6.6);
+    camera.lookAt(focus+1.25,1.7,state.running?state.lane:0);
+  }
+  projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.06).project(camera);
+  reticle.style.left = (projected.x*.5+.5)*100+'%';
+  reticle.style.top = (-projected.y*.5+.5)*100+'%';
+  reticle.style.display = state.running ? 'block' : 'none';
+  if(!state.running && view==='street') balconyPoints.forEach((p,i)=>placeLabel($('resident-'+(i+1)),p));
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);

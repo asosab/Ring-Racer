@@ -1,0 +1,37 @@
+.skip-intro {
+  position:absolute; right:16px; bottom:20px; z-index:3;
+  color:#fff1d6; background:#17251fef; border:1px solid #c1a778;
+  border-radius:30px; padding:9px 14px; font-size:13px;
+}
+#intro-labels, #street-labels {position:absolute;inset:0;pointer-events:none}
+#intro-labels span, #street-labels button {
+  position:absolute;transform:translate(-50%,-100%);white-space:nowrap;
+  background:#17251fe8;color:#f7e6c5;border:1px solid #d8aa69;
+  border-radius:20px;padding:5px 9px;font-size:11px;
+}
+#street-labels button {pointer-events:auto}
+#view-controls {
+  position:absolute;left:14px;bottom:15px;gap:5px;z-index:2;
+}
+#view-controls button {
+  color:#f5e6cb;background:#17251fe8;border:1px solid #69745d;
+  border-radius:20px;padding:7px 10px;font-size:11px;
+}
+.actions {align-items:center}
+.actions input {
+  width:155px;padding:11px 12px;border:1px solid #63735f;
+  border-radius:8px;background:#17251f;color:#f3ead6;font:inherit;font-size:13px;
+}
+.actions input:disabled {opacity:.55}
+#sprint-button {touch-action:none;user-select:none}
+#ranking p {padding:9px 0;margin:0;border-bottom:1px solid #465648}
+#again {margin-top:18px}
+@media(max-width:650px) {
+  .header nav button {padding:6px;font-size:10px}
+  .header .brand {letter-spacing:.05em}
+  #view-controls {left:7px;bottom:5px}
+  #view-controls button {font-size:9px;padding:5px}
+  .stage-message {bottom:37px}
+  .skip-intro {bottom:8px;right:8px;font-size:10px}
+  .actions input {width:100%}
+}

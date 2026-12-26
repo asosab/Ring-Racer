@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17251f">
+  <title>Ring Racer · La sortija de Santa Cruz</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./experience.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <header class="header">
+    <a class="brand" href="./" aria-label="Ring Racer, inicio"><span class="brand-icon">R<span>R</span></span><span>RING RACER<small>Santa Cruz de la Sierra</small></span></a>
+    <nav><button id="history-button">Historia</button><button id="map-button">Mapa del centro</button><button id="rules-button">Cómo jugar</button></nav>
+  </header>
+  <main>
+    <section class="heading"><div><p class="eyebrow"><span></span> CIRCUITO 01 · CENTRO HISTÓRICO</p><h1>La sortija del Altillo</h1></div><div class="edition">EDICIÓN CRUCEÑA <b>✳</b></div></section>
+    <section class="stage" aria-label="Circuito 3D de la sortija">
+      <canvas id="scene" aria-label="Escena tridimensional del circuito"></canvas>
+      <div class="stage-tag"><i></i> CIRCUITO HISTÓRICO</div>
+      <div class="hud"><div><small>PUNTOS</small><strong id="score">000</strong></div><div><small>SORTIJAS</small><strong id="hits">0 / 3</strong></div><div><small>TIEMPO</small><strong id="timer">—</strong></div></div>
+      <div class="stage-message" id="message" aria-live="polite">Montá y preparate para la salida</div>
+      <div id="intro-labels" aria-hidden="true"><span>Primer anillo</span><span>Segundo anillo</span><span>Tercer anillo</span><span>Cuarto anillo</span></div>
+      <button id="skip-intro" class="skip-intro">Saltar presentación →</button>
+      <div id="street-labels"><button id="resident-1">Elvira Arenales</button><button id="resident-2">Candelaria Arenales</button></div>
+      <div id="view-controls"><button id="street-view">Desde la calle</button><button id="balcony-view">Desde el Altillo</button></div>
+      <div class="progress"><div id="progress-bar"></div></div>
+    </section>
+    <section class="controls">
+      <div><p class="eyebrow">PUESTO DEL JINETE</p><h2 id="control-title">Listo para correr</h2><p id="control-hint">Apuntá a las sortijas y pulsá espacio cuando estés cerca.</p></div>
+      <div class="actions"><input id="rider-name" maxlength="24" aria-label="Nombre del jinete" placeholder="Nombre del jinete">
+        <label class="appearance-field">Personaje <select id="rider-sex"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label>
+        <label class="appearance-field">Color de ropa <select id="rider-color"><option value="verde">Verde</option><option value="azul">Azul</option><option value="rojo">Rojo</option><option value="ocre">Ocre</option><option value="crema">Crema</option></select></label>
+        <button id="start" class="primary">Anotarme <b>→</b></button><button id="thrust" class="secondary" disabled>Ensartar <kbd>Espacio</kbd></button><button id="sprint-button" class="secondary" disabled>Acelerar <kbd>Mayús</kbd></button></div>
+    </section>
+    <footer><span>Ring Racer · Recreación cultural</span><span>Geografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · Escena interpretativa</span></footer>
+  </main>
+  <dialog id="history"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">LA CALLE BENI</p><h2>La casa de las Arenales</h2><p>Elvira y Candelaria Arenales figuran en una crónica de El Deber entre las herederas que vivían en la casona en 1916. Sus nombres aparecen aquí como homenaje. La escena y su participación como espectadoras son una recreación.</p><p>La casa perteneció a descendientes de Juan Antonio Álvarez de Arenales, prócer de la independencia. El corredor exterior se levantó para observar el juego de la sortija, según la Subalcaldía del Distrito 11. Hoy funciona como Museo de la Ciudad Altillo Beni.</p><div class="map-links"><a href="https://distritomunicipal11.gmsantacruz.gob.bo/museo-de-la-ciudad-altillo-beni" target="_blank" rel="noreferrer">Fuente municipal ↗</a><a href="https://eldeber.com.bo/santa-cruz/como-para-poner-la-piel-de-gallina-actividad-paranormal-en-el-centro-historico-cruceno_507492/" target="_blank" rel="noreferrer">Crónica de El Deber ↗</a></div></dialog>
+  <dialog id="results"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">CLASIFICACIÓN</p><h2>Resultado de la carrera</h2><div id="ranking"></div><button id="again" class="primary">Volver al circuito</button></dialog>
+  <dialog id="rules"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">GUÍA DEL JINETE</p><h2>Cómo se juega</h2><ol><li>Anotate junto a los caballos en la calle Beni. Corren hasta cinco jinetes. Si estás solo, se suman cuatro rivales automáticos.</li><li>Mové el puntero hacia arriba o abajo para ajustar la altura de la vara. También podés usar ↑ y ↓.</li><li>Cuando la punta esté cerca de una sortija, pulsá espacio o tocá Ensartar. Mantené Mayús o Acelerar para avanzar más rápido.</li><li>Cada acierto suma 100 puntos. Un acierto centrado suma 25 más. Gana quien consiga más puntos. En caso de empate, cuenta el menor tiempo.</li><li>Si hay una carrera en marcha, podés verla desde la calle o el Altillo mientras esperás tu turno.</li></ol><p class="note">La sortija histórica se ensartaba a caballo. Los carriles, los puntos y los turnos son una adaptación para el juego.</p></dialog>
+  <dialog id="map"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">REFERENCIAS GEOGRÁFICAS</p><h2>El centro de Santa Cruz</h2><div id="map-graphic"></div><p class="note">Calles, edificios y parques proceden de OpenStreetMap. El trazo dorado señala la calle Beni. El circuito es una recreación histórica interpretativa.</p><div class="map-links"><a href="https://www.openstreetmap.org/way/1323027463" target="_blank" rel="noreferrer">Ver Altillo en OSM ↗</a><a href="https://www.google.com/maps/search/?api=1&query=Museo+Altillo+Beni+Santa+Cruz+Bolivia" target="_blank" rel="noreferrer">Ver en Google Maps ↗</a></div></dialog>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
