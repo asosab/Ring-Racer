@@ -38,10 +38,10 @@ function group(parent,name,x=0,y=0,z=0) {
 
 // Swept elliptical sections keep the silhouette continuous across the torso and neck.
 // Each section is [x,y,z, thickness in the sagittal plane, half width].
-function sweep(parent,color,sections) {
+function sweep(parent,color,sections,detail=false) {
   const curve=new T.CatmullRomCurve3(sections.map(s=>new T.Vector3(...s.slice(0,3))));
   const radii=new T.CatmullRomCurve3(sections.map((s,i)=>new T.Vector3(i,s[3],s[4])),false,'catmullrom',.35);
-  const pos=[],idx=[], steps=(sections.length-1)*5, sides=16;
+  const pos=[],idx=[], steps=(sections.length-1)*(detail?12:5), sides=detail?48:16;
   for(let i=0;i<=steps;i++) {
     const u=i/steps, p=curve.getPoint(u), tangent=curve.getTangent(u);
     const across=new T.Vector3(0,0,1);
@@ -69,22 +69,25 @@ function cord(p,c,points,r) {
   const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));
   return add(p,new T.TubeGeometry(curve,20,r,8,false),c);
 }
-function faceMark(parent,sections) {
-  const vertices=[], indices=[];
-  for(const [x,y,w] of sections) {
-    vertices.push(x,y,-w,x,y+.004,0,x,y,w);
+function paintFace(mesh,design) {
+  if(design.marking==='calcetines') return;
+  const positions=mesh.geometry.getAttribute('position');
+  const colors=[], coat=new T.Color(design.coat), cream=new T.Color(0xe8d4a8);
+  const color=new T.Color();
+  for(let i=0;i<positions.count;i++) {
+    const x=positions.getX(i), y=positions.getY(i), z=positions.getZ(i);
+    const u=design.marking==='estrella' ? (x-.12)/.105 : (x-.22)/.21;
+    const width=(design.marking==='estrella'?.068:.041)*Math.max(0,1-Math.abs(u));
+    const centerY=x<.16 ? .04 : .01-(x-.16)*.68;
+    const amount=width>0 && y>centerY+.065
+      ? T.MathUtils.smoothstep(width-Math.abs(z),0,.012) : 0;
+    color.copy(coat).lerp(cream,amount);
+    colors.push(color.r,color.g,color.b);
   }
-  for(let i=0;i<sections.length-1;i++) {
-    const n=i*3;
-    indices.push(n,n+1,n+3,n+1,n+4,n+3,n+1,n+2,n+4,n+2,n+5,n+4);
-  }
-  const geo=new T.BufferGeometry();
-  geo.setIndex(indices);
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  geo.computeVertexNormals();
-  const patch=add(parent,geo,0xe8d4a8);
-  patch.material=patch.material.clone();
-  patch.material.side=T.DoubleSide;
+  mesh.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  mesh.material=mesh.material.clone();
+  mesh.material.color.setHex(0xffffff);
+  mesh.material.vertexColors=true;
 }
 
 export function makeHorse(design=horseDesigns[0]) {
@@ -100,11 +103,12 @@ export function makeHorse(design=horseDesigns[0]) {
     [.90,1.81,0,.13,.15],[.93,1.86,0,.025,.04]
   ]);
   const head=group(body,'poll',.87,1.77,0);
-  sweep(head,d.coat,[
+  const face=sweep(head,d.coat,[
     [-.12,.02,0,.035,.06],[0,.05,0,.20,.17],
     [.16,.01,0,.19,.16],[.30,-.11,0,.14,.135],
     [.43,-.18,0,.12,.14],[.49,-.18,0,.06,.10]
-  ]);
+  ],true);
+  paintFace(face,d);
   egg(head,d.dark,.41,-.18,0,.13,.115,.145);
   for(const side of [-1,1]) {
     egg(head,0x231b19,.13,.065,side*.149,.065,.055,.033);
@@ -117,13 +121,6 @@ export function makeHorse(design=horseDesigns[0]) {
       [.025,.22,0,.032,.027],[.04,.26,0,.003,.003]]);
     egg(ear,d.dark,.029,.12,side*.022,.023,.078,.018);
   }
-  if(d.marking==='estrella') {
-    faceMark(head,[[.035,.243,.003],[.095,.244,.045],[.15,.220,.065],
-      [.19,.176,.025],[.225,.128,.002]]);
-  } else if(d.marking==='lista') {
-    faceMark(head,[[.025,.243,.025],[.10,.239,.039],[.17,.204,.032],
-      [.24,.126,.036],[.31,.030,.025],[.39,-.040,.015],[.43,-.056,.002]]);
-  }
   // Individual locks follow the crest of the neck.
   for(let i=0;i<9;i++) {
     const u=i/8, x=.39+u*.45, y=1.53+u*.37;
@@ -135,7 +132,7 @@ export function makeHorse(design=horseDesigns[0]) {
     [-.23,-.32,0,.13,.095],[-.25,-.58,.02,.14,.10],
     [-.36,-.78,.035,.075,.065],[-.42,-.88,.04,.004,.004]]);
   for(const side of [-1,1]) {
-    sweep(tail,d.dark,[[-.16,-.20,side*.045,.025,.025],
+    sweep(tail,new T.Color(d.mane).multiplyScalar(.82).getHex(),[[-.16,-.20,side*.045,.025,.025],
       [-.27,-.43,side*.085,.033,.022],[-.30,-.64,side*.08,.032,.021],
       [-.40,-.82,side*.055,.002,.002]]);
   }

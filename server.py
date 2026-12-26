@@ -17,6 +17,20 @@ QUEUE = []
 ACTIVE = None
 MAX_RIDERS = 5
 
+def scare(race, now):
+    if now < race["next_scare"]:
+        return
+    race["next_scare"] = now + random.uniform(1.5, 2.8)
+    riders = [p for p in race["players"] if not p["finished"]]
+    if not riders:
+        return
+    p = random.choice(riders)
+    factor = random.choice((.72, 1.16))
+    p["scare_until"] = now + .9
+    p["scare_factor"] = factor
+    race["effects"].append({"at": now - race["started"], "source": random.randrange(4),
+                            "lane": p["lane"], "boost": factor > 1})
+
 def identifier():
     return uuid.uuid4().hex
 
@@ -28,7 +42,8 @@ def player(name, bot=False, appearance=None):
             "appearance": look,
             "score": 0, "hits": 0, "attempts": set(), "sprint": False,
             "elapsed": 0.0, "finished": False, "offsets": {}, "aims": {},
-            "hit_time": None, "slow_until": 0, "bump_at": -10, "lane": 0}
+            "hit_time": None, "slow_until": 0, "bump_at": -10, "lane": 0,
+            "scare_until": 0, "scare_factor": 1}
 
 def enqueue(name, appearance=None):
     if not QUEUE or len(QUEUE[-1]["players"]) >= MAX_RIDERS:
@@ -88,6 +103,9 @@ def tick():
             race["players"].extend([make_bot(i) for i in range(4)])
         race["phase"] = "running"
         race["last"] = now
+        race["started"] = now
+        race["next_scare"] = now + random.uniform(1.5, 2.8)
+        race["effects"] = []
         for i, p in enumerate(race["players"]):
             p["lane"] = i
         RACES[race["id"]] = race
@@ -97,10 +115,13 @@ def tick():
             continue
         dt = min(.1, now - race["last"])
         race["last"] = now
+        scare(race, now)
         for p in race["players"]:
             if p["finished"]:
                 continue
             speed = (7.2 if p["sprint"] else 5.8) * (.55 if now < p["slow_until"] else 1)
+            if now < p["scare_until"]:
+                speed *= p["scare_factor"]
             step = min(dt, max(0, (15 - p["x"]) / speed))
             p["elapsed"] += step
             p["x"] += step * speed
@@ -131,11 +152,14 @@ def loop():
 
 def public(race):
     return {"id": race["id"], "phase": race["phase"],
+            "effect_time": max(0, (race.get("ended", time.monotonic()) - race["started"])) if "started" in race else 0,
+            "effects": race.get("effects", []),
             "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
             "queue_position": QUEUE.index(race) + 1 if race in QUEUE else 0,
             "spectating": public(ACTIVE) if ACTIVE and ACTIVE is not race else None,
             "players": [{**{k: p[k] for k in ("id", "name", "bot", "appearance", "x", "score", "hits", "elapsed", "finished", "hit_time", "lane")},
                          "stumbling": p["slow_until"] > time.monotonic(),
+                         "scared": p["scare_until"] > time.monotonic(),
                          "attempts": sorted(p["attempts"])}
                         for p in race["players"]]}
 

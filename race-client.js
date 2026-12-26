@@ -11,7 +11,8 @@ export function createRaceClient(onUpdate) {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
   }).then(r=>{if(!r.ok) throw new Error('No se pudo conectar con la carrera'); return r.json();});
   const localPlayer = (name, bot=false, appearance={sex:'hombre',color:'verde'}) => ({id:String(Math.random()),name,bot,appearance,x:-26,score:0,hits:0,
-    elapsed:0,finished:false,attempts:[],sprint:false,offsets:[],aims:[],hit_time:null,lane:0,slow_until:0,bump_at:-10});
+    elapsed:0,finished:false,attempts:[],sprint:false,offsets:[],aims:[],hit_time:null,lane:0,slow_until:0,bump_at:-10,
+    scare_until:0,scare_factor:1});
   function strike(p, aim, index) {
     const candidates=RINGS.map((x,i)=>[Math.abs(x-p.x-2.2),i])
       .filter(([d,i])=>!p.attempts.includes(i) && (index===undefined || index===i)).sort((a,b)=>a[0]-b[0]);
@@ -34,15 +35,29 @@ export function createRaceClient(onUpdate) {
           p.sprint=i===0; race.players.push(p);
         }
         race.phase='running';
+        race.started=now; race.effect_time=0; race.effects=[];
+        race.next_scare=now+1500+Math.random()*1300;
         race.players.forEach((p,i)=>{p.lane=i;});
       }
     } else if(race.phase==='running') {
+      race.effect_time=(now-race.started)/1000;
+      if(now>=race.next_scare) {
+        race.next_scare=now+1500+Math.random()*1300;
+        const riders=race.players.filter(p=>!p.finished);
+        if(riders.length) {
+          const p=riders[Math.floor(Math.random()*riders.length)];
+          const boost=Math.random()<.5;
+          p.scare_until=now+900; p.scare_factor=boost?1.16:.72;
+          race.effects.push({at:race.effect_time,source:Math.floor(Math.random()*4),lane:p.lane,boost});
+        }
+      }
       for(const p of race.players) {
         if(p.finished) continue;
-        const speed=(p.sprint?7.2:5.8)*(now<p.slow_until?.55:1);
+        const speed=(p.sprint?7.2:5.8)*(now<p.slow_until?.55:1)*(now<p.scare_until?p.scare_factor:1);
         const step=Math.min(dt,Math.max(0,(15-p.x)/speed));
         p.elapsed+=step; p.x+=step*speed;
         p.stumbling=now<p.slow_until;
+        p.scared=now<p.scare_until;
         if(p.bot) RINGS.forEach((x,i)=>{if(!p.attempts.includes(i) && x-p.x-2.2<=p.offsets[i]) strike(p,p.aims[i],i);});
         RINGS.forEach((x,i)=>{if(p.x+2.2>x+1.45&&!p.attempts.includes(i))p.attempts.push(i);});
         if(p.x>=15-1e-8){p.x=15;p.finished=true;}

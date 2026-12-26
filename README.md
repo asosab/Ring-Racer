@@ -8,6 +8,8 @@ Anotate junto a los caballos. Corren hasta cinco jinetes y se disputa una carrer
 
 Si se anota una sola persona, se suman cuatro rivales automáticos. Con dos o más personas corren únicamente humanos. Mantené Mayús o Acelerar para ganar velocidad. Apuntá con el ratón y hacé clic al llegar al único anillo. También podés pulsar espacio para ensartar. A y D producen un roce de juego con un rival cercano y lo demoran brevemente. Gana quien ensarte primero. Si nadie lo logra, no hay ganador.
 
+La calle se viste con guirnaldas y luces de Navidad. Los estallidos de los niños pueden acelerar o demorar brevemente a un caballo elegido al azar. El botón Sonido activa los efectos suaves de audio.
+
 ## Ejecutar
 
 Con Python 3, desde esta carpeta ejecutá `python server.py` y abrí `http://localhost:8000`. Los jugadores que usan el mismo servidor comparten la carrera y la cola.

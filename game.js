@@ -22,8 +22,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.outputColorSpace = T.SRGBColorSpace;
 const scene = new T.Scene();
-scene.background = new T.Color(0xb9d8d5);
-scene.fog = new T.Fog(0xb9d8d5, 35, 100);
+scene.background = new T.Color(0xe6c8a4);
+scene.fog = new T.Fog(0xe6c8a4, 35, 100);
 const camera = new T.PerspectiveCamera(42, 1, 0.1, 150);
 scene.add(new T.HemisphereLight(0xfff1d5, 0x8b9b91, 2.1));
 const sun = new T.DirectionalLight(0xffe2aa, 2.5);
@@ -168,6 +168,7 @@ function person(x, z, index, elevation = .16) {
   }
   p.rotation.y = Math.PI * .1;
   people.push(p);
+  return p;
 }
 for (let i = 0; i < 40; i++) {
   const x = -35 + i * 1.8;
@@ -196,6 +197,93 @@ function marketStall(x) {
     -.69+(i%5)*.33,.89, i<5?-.15:.15,.12,.11,.12);
 }
 marketStall(-18); marketStall(11);
+// Christmas lights along the verandas and over the street.
+const holidayColors = [0xffbc56, 0xe95243, 0x57b884, 0x6da7ed];
+const glowMaterials = new Map();
+function glow(color) {
+  if (!glowMaterials.has(color)) {
+    const m = new T.MeshStandardMaterial({color});
+    m.emissive.set(color);
+    m.emissiveIntensity = 1.5;
+    glowMaterials.set(color,m);
+  }
+  return glowMaterials.get(color);
+}
+function lightDot(parent, color, x,y,z, radius) {
+  const m = new T.Mesh(new T.SphereGeometry(radius,8,6),glow(color));
+  m.position.set(x,y,z); parent.add(m); return m;
+}
+function garland(a,b,sag) {
+  let previous=a;
+  for(let i=1;i<=24;i++) {
+    const t=i/24;
+    const point=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-Math.sin(t*Math.PI)*sag,a[2]+(b[2]-a[2])*t];
+    rod(scene,0x36583a,previous,point,.027);
+    if(i%2===0) lightDot(scene,holidayColors[(i/2)%4],point[0],point[1]-.09,point[2],.065);
+    previous=point;
+  }
+}
+for(let x=-36;x<36;x+=8) garland([x,3.02,-5.05],[x+8,3.02,-5.05],.35);
+for(const x of [-25,-11,5,24]) garland([x,5.1,-5.05],[x,5.1,5.05],.7);
+for(const x of [-6,-2,2,6]) {
+  const wreath=mesh(scene,new T.TorusGeometry(.27,.075,8,18),0x38643a,x,2.55,-4.96);
+  box(scene,0xb93932,x,2.29,-4.91,.17,.13,.08);
+}
+const sparkSources=[-18,-8,4,13].map((x,i)=>{
+  const child=person(x,-4.25,40+i);
+  child.scale.setScalar(.62);
+  const friend=person(x-.75,-4.45,43+i);
+  friend.scale.setScalar(.54);
+  const hand=[x+.24,1.05,-4.17];
+  lightDot(scene,holidayColors[i],...hand,.055);
+  const burst=group(scene);
+  const particles=[];
+  for(let j=0;j<24;j++) {
+    const angle=j*Math.PI*2/24;
+    particles.push({mesh:lightDot(burst,holidayColors[(i+j%3)%4],0,0,0,.035),
+      dx:Math.cos(angle),dy:Math.sin(angle),dz:Math.sin(j*2.4)*.45});
+  }
+  burst.position.set(...hand);
+  burst.visible=false;
+  return {burst,particles};
+});
+function drawSparks(events, time) {
+  sparkSources.forEach(({burst,particles},i)=>{
+    const event=events.findLast(e=>e.source===i && time-e.at>=0 && time-e.at<.8);
+    burst.visible=!!event;
+    if(!event) return;
+    const age=(time-event.at)/.8;
+    particles.forEach(({mesh,dx,dy,dz})=>{
+      const spread=.08+age*1.05;
+      mesh.position.set(dx*spread,dy*spread-age*age*.45,dz*spread);
+      mesh.scale.setScalar(Math.max(.02,1-age));
+    });
+  });
+}
+let soundContext=null, soundEnabled=false, lastPop='';
+$('sound-toggle').onclick=async()=>{
+  try {
+    if(!soundContext) soundContext=new AudioContext();
+    if(!soundEnabled) await soundContext.resume();
+    soundEnabled=!soundEnabled;
+  } catch { soundEnabled=false; }
+  $('sound-toggle').textContent=soundEnabled?'Sonido encendido':'Sonido apagado';
+  $('sound-toggle').setAttribute('aria-pressed',String(soundEnabled));
+};
+function playPop(key) {
+  if(key===lastPop) return;
+  lastPop=key;
+  if(!soundEnabled || !soundContext || soundContext.state!=='running') return;
+  const t=soundContext.currentTime;
+  const tone=soundContext.createOscillator(), volume=soundContext.createGain();
+  tone.type='triangle';
+  tone.frequency.setValueAtTime(440,t);
+  tone.frequency.exponentialRampToValueAtTime(90,t+.11);
+  volume.gain.setValueAtTime(.025,t);
+  volume.gain.exponentialRampToValueAtTime(.0001,t+.14);
+  tone.connect(volume); volume.connect(soundContext.destination);
+  tone.start(t); tone.stop(t+.15);
+}
 // Neighbours compare their favourites with small tokens beside a stall.
 for(const x of [-15.7,-14.9,-14.1]) {
   for(let j=0;j<3;j++) {
@@ -223,30 +311,8 @@ for (const x of positions) {
 // El circuito usa un personaje provisional hasta preparar la pose montada.
 const horse = group(scene);
 const mount = group(horse);
-const fallback = group(mount);
-const chestnut = 0x925331, mane = 0x412b21;
-oval(fallback, chestnut, 0, 1.07, 0, .82,.39,.32);
-const neck = oval(fallback, chestnut, .62, 1.38, 0, .24,.52,.23);
-neck.rotation.z = -.44;
-oval(fallback, chestnut, .87, 1.68, 0, .34,.23,.21);
-oval(fallback, 0x805139, 1.08, 1.58, 0, .24,.15,.18);
-for (const z of [-.12,.12]) {
-  const ear = mesh(fallback, new T.ConeGeometry(.075,.24,7), chestnut, .78,1.91,z);
-  ear.rotation.z = -.2;
-  oval(fallback, 0x201d16, .96,1.73,z*1.65,.045,.045,.03);
-}
-rod(fallback, mane, [.4,1.35,0],[.72,1.81,0],.11,.07);
-rod(fallback, mane, [-.73,1.2,0],[-1.02,.67,0],.075,.11);
-box(fallback, 0x593b29, -.08, 1.4, 0, .74,.12,.54);
-box(fallback, 0xb48244, -.08, 1.47, 0, .57,.08,.49);
-const legs = [];
-for (const x of [-.5,.48]) for (const z of [-.22,.22]) {
-  const leg = group(fallback); leg.position.set(x, .99, z);
-  rod(leg, chestnut, [0,0,0],[.04,-.48,0],.115,.075);
-  rod(leg, 0x75442c, [.04,-.48,0],[0,-.9,0],.07,.045);
-  box(leg, mane, .04,-.94,0,.19,.13,.14);
-  legs.push(leg);
-}
+const baseHorse = makeHorse(horseDesigns[0]);
+mount.add(baseHorse.root);
 const rider = makeRider();
 horse.add(rider);
 let selectedAppearance = appearance();
@@ -273,7 +339,7 @@ oval(lance, 0xd1a458, 1.85,0,0,.045,.045,.045);
 const reticle = document.createElement('div');
 reticle.className = 'reticle';
 canvas.parentElement.append(reticle);
-let horseMixer, horseClip, tripoHorse;
+let horseMixer;
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const crowdMixers = [];
@@ -309,26 +375,7 @@ loader.load('./assets/publico-cruceno.glb', gltf => {
   }
 
 }, undefined, () => { /* Procedural figures remain visible. */ });
-loader.load('./assets/caballo-sortija.glb', gltf => {
-  const model = gltf.scene;
-  const bounds = new T.Box3().setFromObject(model);
-  const size = bounds.getSize(new T.Vector3());
-  const center = bounds.getCenter(new T.Vector3());
-  const holder = group(mount);
-  const normalized = group(holder);
-  normalized.position.set(-center.x, -bounds.min.y, -center.z);
-  normalized.add(model);
-  holder.scale.setScalar(1.65 / Math.max(size.y, .001));
-  holder.rotation.y = Math.PI / 2;
-  model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  if (gltf.animations.length) {
-    horseMixer = new T.AnimationMixer(model);
-    horseClip = gltf.animations[0];
-    horseMixer.clipAction(horseClip).play();
-  }
-  tripoHorse = holder;
-  fallback.visible = false;
-}, undefined, () => { fallback.visible = true; });
+horseMixer = horseAnimator(baseHorse);
 
 const state = { running: false, finished: false, x: -6, score: 0, hits: 0, elapsed: 0, aim: 2.42, lane: 0, phase:'idle' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -357,7 +404,7 @@ function onRace(race, id) {
     $('message').textContent=race.phase==='queued' ? 'Turno '+race.queue_position+' · disfrutá la carrera' :
       'Salida en '+Math.ceil(race.countdown)+' s · '+race.players.length+'/5 jinetes';
   } else if (state.running && me) {
-    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed; state.stumbling=me.stumbling;
+    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed; state.stumbling=me.stumbling; state.scared=me.scared;
     state.lane=lanes[race.players.indexOf(me)] ?? 0;
     $('start').disabled=true; $('start').textContent='En carrera';
     $('control-title').textContent='Ensartá la sortija';
@@ -506,14 +553,16 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
-let last = 0, clock = 0;
+let last = 0, clock = 0, watchSync=0;
 const projected = new T.Vector3();
 const aerial = createCityIntro();
 let intro = true, introTime = 0, watched = null;
 const introLabels=[...$('intro-labels').children];
 $('skip-intro').onclick=()=>{intro=false;};
 setInterval(async()=>{
-  if(state.phase==='idle' || state.phase==='finished') watched=await client.current();
+  if(state.phase==='idle' || state.phase==='finished') {
+    watched=await client.current(); watchSync=performance.now();
+  }
 },1500);
 function actor(key) {
   if(!rivals.has(key)) {
@@ -568,9 +617,26 @@ function frame(now) {
   const elapsedSync=clamp((now-lastSync)/1000,0,.18);
   const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
   const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
+  const effectsRace=state.running ? snapshot : observed;
+  if(effectsRace) {
+    const sync=effectsRace===watched ? clamp((now-watchSync)/1000,0,1.5) : elapsedSync;
+    const effectTime=effectsRace.effect_time+(effectsRace.phase==='running'?sync:0);
+    const events=effectsRace.effects || [];
+    drawSparks(events,effectTime);
+    const active=events.findLast(e=>effectTime>=e.at && effectTime-e.at<.9);
+    if(active) playPop(effectsRace.id+':'+active.at);
+    const notice=active ? (effectsRace.players[active.lane]?.name || 'Jinete')+
+      (active.boost ? ' · El caballo se adelantó con el susto' : ' · El caballo redujo el paso') : '';
+    if($('holiday-event').textContent!==notice) $('holiday-event').textContent=notice;
+  } else {
+    const slot=Math.floor(clock/2.6);
+    drawSparks([{at:slot*2.6,source:slot%4}],clock);
+    if(clock-slot*2.6<.1) playPop('ambient:'+slot);
+    if($('holiday-event').textContent) $('holiday-event').textContent='';
+  }
   horse.visible=!observed;
   horse.position.set(ownX, 0, state.running ? state.lane : 0);
-  horse.rotation.z=state.running && state.stumbling ? Math.sin(clock*20)*.11 : 0;
+  horse.rotation.z=state.running && state.stumbling ? Math.sin(clock*20)*.11 : state.running && state.scared ? Math.sin(clock*13)*.065 : 0;
   horse.rotation.x=performance.now()<bumpUntil ? bumpDirection*.09 : 0;
   const visibleKeys=new Set();
   const racers=observed ? observed.players : state.running ? snapshot.players : [];
@@ -579,8 +645,8 @@ function frame(now) {
     const a=actor(p.id); visibleKeys.add(p.id);
     if(a.look!==JSON.stringify(p.appearance)) {dressRider(a.copy,p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
     a.copy.visible=true; a.copy.position.set(p.x,0,lanes[i]??0);
-    a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : 0;
-    if(a.mixer)a.mixer.update(dt*2.1);
+    a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : p.scared ? Math.sin(clock*13)*.065 : 0;
+    if(a.mixer)a.mixer.update(dt);
   });
   if(!state.running && !observed) {
     for(const [i,x,z] of [[0,-3,1.35],[1,-10,-1.35]]) {

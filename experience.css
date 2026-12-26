@@ -40,3 +40,5 @@
 .actions{align-items:end}
 .header nav a{align-self:center}
 @media(max-width:650px){.header nav a{font-size:11px}.appearance-field{flex:1}.appearance-field select{width:100%}}
+
+.holiday-event{position:absolute;top:78px;left:16px;max-width:70%;padding:7px 12px;border-radius:8px;background:#26392ded;color:#ffe0a1;font-size:12px;pointer-events:none}.holiday-event:empty{display:none}@media(max-width:650px){.holiday-event{top:95px;left:8px;font-size:11px}}

@@ -37,6 +37,22 @@ class RaceTests(unittest.TestCase):
         game.bump(race, a, 1, 10.2)
         self.assertEqual(b["slow_until"], 10.8)
 
+    def test_scare_changes_one_rider_and_records_visual_event(self):
+        a, b = game.player("Uno"), game.player("Dos")
+        a["lane"], b["lane"] = 0, 1
+        race = {"players": [a, b], "started": 10, "next_scare": 12, "effects": []}
+        game.scare(race, 11)
+        self.assertEqual(race["effects"], [])
+        with patch.object(game.random, "choice", side_effect=[b, 1.16]), \
+             patch.object(game.random, "randrange", return_value=2), \
+             patch.object(game.random, "uniform", return_value=2):
+            game.scare(race, 12)
+        self.assertEqual(a["scare_until"], 0)
+        self.assertAlmostEqual(b["scare_until"], 12.9)
+        self.assertEqual(b["scare_factor"], 1.16)
+        self.assertEqual(race["effects"], [{"at": 2, "source": 2, "lane": 1, "boost": True}])
+        self.assertEqual(race["next_scare"], 14)
+
     def test_one_race_at_a_time_and_solo_bots(self):
         first = {"id": "first", "phase": "waiting", "deadline": 1, "players": [game.player("Uno")]}
         second = {"id": "second", "phase": "queued", "deadline": None, "players": [game.player("Dos")]}
