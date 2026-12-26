@@ -1,12 +1,14 @@
 """Serve Ring Racer and coordinate shared races on one game server."""
 import json
 import random
+import sqlite3
 import threading
 import time
 import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
+from race_store import save_race
 
 ROOT = Path(__file__).resolve().parent
 POLICY = json.loads((ROOT / "assets/bot-policy.json").read_text(encoding="utf-8"))
@@ -16,6 +18,20 @@ RACES = {}
 QUEUE = []
 ACTIVE = None
 MAX_RIDERS = 5
+PENDING_RESULTS = {}
+NEXT_SAVE = 0
+
+def persist_results(now):
+    global NEXT_SAVE
+    if now < NEXT_SAVE or not PENDING_RESULTS:
+        return
+    for key, result in list(PENDING_RESULTS.items()):
+        try:
+            save_race(result)
+            del PENDING_RESULTS[key]
+        except (OSError, sqlite3.Error) as error:
+            print(f"No se pudo guardar la carrera {key}: {error}", flush=True)
+    NEXT_SAVE = now + 10
 
 def scare(race, now):
     if now < race["next_scare"]:
@@ -140,6 +156,8 @@ def tick():
         if all(p["finished"] for p in race["players"]):
             race["phase"] = "finished"
             race["ended"] = now
+            PENDING_RESULTS[race["id"]] = public(race)
+    persist_results(now)
     for key, race in list(RACES.items()):
         if race["phase"] == "finished" and now - race["ended"] > 600:
             del RACES[key]

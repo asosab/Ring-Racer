@@ -1,8 +1,15 @@
 import importlib.util
 from pathlib import Path
+import sys
+import json
+import sqlite3
+import tempfile
+from contextlib import closing
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from race_store import save_race
 spec = importlib.util.spec_from_file_location("ring_server", Path(__file__).resolve().parents[1] / "server.py")
 game = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(game)
@@ -12,6 +19,47 @@ class RaceTests(unittest.TestCase):
         game.QUEUE.clear()
         game.RACES.clear()
         game.ACTIVE = None
+        game.PENDING_RESULTS.clear()
+        game.NEXT_SAVE = 0
+        saver = patch.object(game, "save_race")
+        saver.start()
+        self.addCleanup(saver.stop)
+
+    def test_completed_race_is_saved_and_retryable(self):
+        result = {"id": "race-1", "players": [{"name": "Prueba", "hits": 1}]}
+        game.PENDING_RESULTS[result["id"]] = result
+        with patch.object(game, "save_race", side_effect=OSError("temporarily unavailable")):
+            game.persist_results(10)
+        self.assertIn(result["id"], game.PENDING_RESULTS)
+        game.persist_results(20)
+        self.assertFalse(game.PENDING_RESULTS)
+
+    def test_database_keeps_completed_races(self):
+        result = {"id": "race-2", "players": [{"name": "Prueba", "hits": 1}]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ring-racer.sqlite3"
+            save_race(result, path)
+            save_race(result, path)
+            with closing(sqlite3.connect(path)) as db:
+                rows = db.execute("SELECT result FROM races").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(json.loads(rows[0][0]), result)
+
+    def test_finished_race_reaches_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "ring-racer.sqlite3"
+            with patch.object(game, "save_race", side_effect=lambda race: save_race(race, path)), \
+                 patch.object(game.time, "monotonic", return_value=100) as clock:
+                game.enqueue("Prueba")
+                game.tick()
+                for i in range(1, 220):
+                    clock.return_value = 100 + i * .1
+                    game.tick()
+            with closing(sqlite3.connect(path)) as db:
+                row = db.execute("SELECT result FROM races").fetchone()
+            result = json.loads(row[0])
+            self.assertEqual(result["phase"], "finished")
+            self.assertEqual(len(result["players"]), 5)
 
     def test_centered_strike_and_single_attempt(self):
         p = game.player("Jinete")

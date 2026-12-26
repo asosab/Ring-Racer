@@ -128,7 +128,33 @@ function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
   }
   return p;
 }
-house(0, -9.1, 17, 4.2, 5.5, plaster, true);
+// Casa Arenales: the raised street gallery sits under the continuous tiled roof.
+function altilloBeni() {
+  const p=group(scene); p.position.set(0,0,-8.55);
+  box(p,plaster,0,1.92,-1.05,17,2.55,4.9);
+  box(p,0xb9a38a,0,.39,2.45,17,.76,2.1);
+  box(p,0xc5ae8c,0,.78,2.45,17,.10,2.1);
+  for(let x=-8.5;x<=8.51;x+=2.125) {
+    box(p,wood,x,1.96,3.35,.17,2.4,.17);
+    box(p,0x84664a,x,2.98,3.35,.29,.23,.29);
+    const wx=x+1.05;
+    if(wx<8.3) {
+      box(p,darkWood,wx,1.85,1.47,.93,2.02,.12);
+      for(let k=-2;k<=2;k++) box(p,wood,wx+k*.16,1.87,1.55,.045,1.82,.06);
+    }
+  }
+  box(p,wood,0,1.72,3.35,17,.10,.12);
+  box(p,wood,0,.96,3.35,17,.09,.11);
+  for(let x=-8.35;x<8.4;x+=.27) {
+    box(p,wood,x,1.34,3.35,.055,.72,.055);
+  }
+  for(let i=0;i<4;i++) {
+    box(p,0xbba58a,-8.85,.10+i*.095,2.55,.55,.20+i*.19,1.35);
+  }
+  roof(p,17,7.1,3.18,tile);
+  return p;
+}
+altilloBeni();
 house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
 house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
 house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
@@ -161,7 +187,7 @@ function person(x, z, index, elevation = .16) {
     mesh(p, new T.CylinderGeometry(.27,.27,.035,14), 0xb69a65, 0, 1.61, 0);
     mesh(p, new T.CylinderGeometry(.13,.17,.14,12), 0xb69a65, 0, 1.68, 0);
   }
-  if(elevation>1) {
+  if(elevation>.8) {
     oval(p,0x493328,0,1.57,-.04,.16,.12,.15);
     oval(p,0x493328,0,1.62,-.14,.09,.09,.09);
     oval(p,0xc5ad87,0,1.22,0,.25,.11,.17);
@@ -174,14 +200,20 @@ for (let i = 0; i < 40; i++) {
   const x = -35 + i * 1.8;
   if (i % 7 !== 0) person(x, -4.65 - random() * .55, i);
 }
-// The raised gallery faces the street where the sortija takes place.
-box(scene, wood, 0, 3.35, -5.85, 17, .16, 1.75);
-box(scene, wood, 0, 4.36, -5.04, 17, .10, .10);
-for (let x=-8.3; x<8.4; x+=.34) box(scene, wood, x, 3.88, -5.04, .065, .94, .065);
-person(-3.4, -5.53, 0, 3.44);
-person(-1.7, -5.53, 3, 3.44);
-person(.2, -5.53, 6, 3.44);
-person(2.1, -5.53, 9, 3.44);
+// The gallery faces the street where the sortija takes place.
+person(-3.4, -5.85, 0, .84);
+person(-1.7, -5.85, 3, .84);
+person(.2, -5.85, 6, .84);
+person(2.1, -5.85, 9, .84);
+// The prize waits on the raised gallery overlooking the race.
+box(scene,wood,5.65,1.48,-5.9,1.0,.10,.56);
+for(const x of [5.25,6.05]) box(scene,darkWood,x,1.14,-5.9,.09,.65,.42);
+mesh(scene,new T.CylinderGeometry(.16,.18,.06,14),0xc89340,5.65,1.57,-5.9);
+rod(scene,0xc89340,[5.65,1.6,-5.9],[5.65,1.78,-5.9],.05);
+mesh(scene,new T.CylinderGeometry(.17,.09,.22,14),0xe4ad48,5.65,1.87,-5.9);
+for(const x of [5.45,5.85]) mesh(scene,new T.TorusGeometry(.08,.018,7,14),0xc89340,x,1.89,-5.9);
+const prizeWinner=person(4.1,-5.85,12,.84);
+prizeWinner.visible=false;
 function marketStall(x) {
   const p=group(scene); p.position.set(x,.15,-4.8);
   box(p, wood, 0,.75,0, 1.8,.12,.7);
@@ -422,9 +454,14 @@ function showResults(race) {
   const headline=document.createElement('p');
   headline.textContent=!sorted[0]?.hits ? 'Nadie ensartó la sortija' : tied ? 'Empate en primer lugar' : 'Ganador: '+sorted[0].name;
   ranking.append(headline);
+  if(sorted[0]?.hits && !tied) {
+    const ceremony=document.createElement('p');
+    ceremony.textContent='La premiación se celebra en el corredor del Altillo.';
+    ranking.append(ceremony);
+  }
   sorted.forEach((p,i)=>{
     const row=document.createElement('p');
-    row.textContent=(i+1)+'. '+p.name+(p.bot?' · rival automático':'')+' · '+(p.hits?'Ensartó':'Falló')+' · '+p.elapsed.toFixed(2)+' s';
+    row.textContent=(i+1)+'. '+p.name+(p.bot?' · rival automático':'')+' · '+(p.hits?'Ensartó':'Falló')+' · '+(p.hits?p.hit_time:p.elapsed).toFixed(2)+' s';
     ranking.append(row);
   });
   $('results').showModal();
@@ -558,6 +595,29 @@ const projected = new T.Vector3();
 const aerial = createCityIntro();
 let intro = true, introTime = 0, watched = null;
 const introLabels=[...$('intro-labels').children];
+const ringPhotos=[
+  {file:'primer-anillo.jpg',title:'Primer anillo · Vista aérea',author:'Whiskeyouth',license:'CC BY-SA 4.0',
+    source:'https://commons.wikimedia.org/wiki/File:2021oct.18-sin_t%C3%ADtulo00003.jpg',terms:'https://creativecommons.org/licenses/by-sa/4.0/'},
+  {file:'segundo-anillo.jpg',title:'Segundo anillo · Vista de la avenida',author:'Eaparicio',license:'CC BY-SA 3.0',
+    source:'https://commons.wikimedia.org/wiki/File:SC_SecondRing.JPG',terms:'https://creativecommons.org/licenses/by-sa/3.0/'}
+];
+let photoIndex=-1;
+function showRingPhoto(index) {
+  $('ring-photo').hidden=false;
+  canvas.parentElement.classList.add('showing-photo');
+  if(photoIndex===index) return;
+  photoIndex=index;
+  const photo=ringPhotos[index];
+  $('ring-photo-image').src='./assets/anillos/'+photo.file;
+  $('ring-photo-image').alt=photo.title+' de Santa Cruz de la Sierra';
+  $('ring-photo-title').textContent=photo.title;
+  const credit=$('ring-photo-credit');
+  credit.replaceChildren(document.createTextNode(photo.author+' · '));
+  for(const [label,url] of [['Wikimedia Commons',photo.source],[photo.license,photo.terms]]) {
+    const link=document.createElement('a'); link.href=url; link.target='_blank'; link.rel='noreferrer';
+    link.textContent=label; credit.append(link,document.createTextNode(' · '));
+  }
+}
 $('skip-intro').onclick=()=>{intro=false;};
 setInterval(async()=>{
   if(state.phase==='idle' || state.phase==='finished') {
@@ -576,7 +636,7 @@ function actor(key) {
   }
   return rivals.get(key);
 }
-const balconyPoints=[[-3.4,5.3,-5.53],[2.1,5.3,-5.53]];
+const balconyPoints=[[-3.4,2.65,-5.85],[2.1,2.65,-5.85]];
 function placeLabel(node, point) {
   projected.set(...point).project(camera);
   const visible=projected.z<1 && projected.x>-1 && projected.x<1 && projected.y>-1 && projected.y<1;
@@ -589,16 +649,23 @@ function frame(now) {
   const dt = last ? Math.min((now-last)/1000, .05) : 0;
   last = now; clock += dt;
   introTime+=dt;
-  if(introTime>7) intro=false;
+  if(introTime>11.8) intro=false;
   $('skip-intro').style.display=intro?'block':'none';
   $('intro-labels').style.display=intro?'block':'none';
   $('view-controls').style.display=!intro && !state.running?'flex':'none';
   $('street-labels').style.display=!intro && !state.running && view==='street'?'block':'none';
+  if(intro && introTime<4.8) {
+    $('start').disabled=true;
+    showRingPhoto(introTime<2.4?0:1);
+    return;
+  }
+  $('ring-photo').hidden=true;
+  canvas.parentElement.classList.remove('showing-photo');
   if(intro) {
     document.querySelector('.stage-tag').textContent='VISTA AÉREA · ANILLOS ESQUEMÁTICOS';
     $('message').textContent='Santa Cruz de la Sierra · De los anillos a la calle Beni';
     $('start').disabled=true;
-    const points=aerial.render(renderer,introTime,camera.aspect);
+    const points=aerial.render(renderer,introTime-4.8,camera.aspect);
     introLabels.forEach((node,i)=>{
       const p=points[i];node.style.display=p.z<1&&Math.abs(p.x)<.93&&Math.abs(p.y)<.93?'block':'none';
       node.style.left=(p.x*.5+.5)*100+'%';node.style.top=(-p.y*.5+.5)*100+'%';
@@ -670,10 +737,11 @@ function frame(now) {
   lance.rotation.z = angle;
   lance.position.x = thrusting ? .65 : .36;
   people.forEach((p,i) => { p.rotation.z = Math.sin(clock*1.4+i) * .018; });
+  prizeWinner.visible=state.finished && !!snapshot?.players.some(p=>p.hits);
   crowdMixers.forEach(m => { if (!paused) m.update(dt); });
   const focus=observed ? observed.players.reduce((s,p)=>s+p.x,0)/observed.players.length : ownX;
   if(!state.running && view==='balcony') {
-    camera.position.set(focus-3.5,5.25,-4.45);
+    camera.position.set(clamp(focus-3.5,-7.8,7.8),2.35,-5.65);
     camera.lookAt(focus+1.4,1.35,.2);
   } else {
     camera.position.set(focus-4.2,3.15+Math.sin(clock*.7)*.06,6.6);

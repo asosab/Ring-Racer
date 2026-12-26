@@ -18,6 +18,10 @@ GitHub Pages sirve la versión estática. Allí se puede correr individualmente 
 
 La versión actual usa nombres de juego para anotarse. El acceso por correo con código todavía no está integrado.
 
+El servidor compartido guarda las carreras terminadas en una base SQLite llamada `ring-racer.sqlite3`. Por defecto queda en la carpeta hermana `ring-racer-data`. La variable `RING_RACER_DB` permite indicar otra ruta. Se guardan participantes, tiempos, resultados y efectos de la carrera. La versión estática de GitHub Pages no guarda carreras en el servidor.
+
+La base todavía no vincula partidas a cuentas de correo. La instalación en Contabo está pendiente.
+
 ## Historia y geografía
 
 La calle de tierra, las figuras, los puestos y los gestos son una recreación artística. La Subalcaldía del Distrito 11 vincula el corredor del Altillo con la sortija. Una crónica de El Deber menciona a Elvira y Candelaria entre las herederas residentes en 1916. Su aspecto y su presencia como espectadoras son interpretativos.
@@ -35,3 +39,9 @@ Los modelos de caballo y personaje se generaron en Tripo Studio y se exportaron 
 La política de los bots se ajustó mediante simulaciones de reacción y puntería. Para repetir el ajuste ejecutá `python tools/train-bots.py`. El conversor `tools/build-map.py` espera un extracto OSM XML en `assets/centro.osm`. El área utilizada se obtiene en [OpenStreetMap](https://api.openstreetmap.org/api/0.6/map?bbox=-63.185,-17.785,-63.1785,-17.7765).
 
 Para probar las reglas y los turnos ejecutá `python -m unittest discover -s tests -v`.
+
+## Referencias visuales
+
+La presentación muestra fotografías actuales de los dos primeros anillos. Sus autores y licencias figuran en [Créditos](assets/anillos/CREDITOS.md). El recorrido 3D posterior es esquemático.
+
+El corredor del Altillo se inspira en la descripción municipal y en una fotografía de la fachada anterior a la restauración publicada por [Villa Magna](https://www.villamagna-aparthotel.com/altillo-beni.html). Su fecha exacta no está verificada. [Textos Urbanos](https://es.scribd.com/document/1010059092/Colegio-de-Arquitectos-Santa-Cruz-textos-Urbanos-2025-Baja), página 81, identifica un relevamiento de la Casa Arenales de 1974. No se ha verificado una fotografía de 1916. La premiación es una adaptación del juego.
