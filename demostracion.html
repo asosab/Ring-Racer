@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ring Racer · Demostración del galope</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #19231e; color: #f4eddd; font: 16px system-ui, sans-serif }
+    header, .controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 5vw }
+    header { border-bottom: 1px solid #425047 }
+    h1 { font: 600 clamp(22px, 3vw, 34px) Georgia, serif; margin: 0 }
+    a { color: #f0c477 }
+    .stage { position: relative; width: 100%; height: min(70vh, 740px); min-height: 320px; overflow: hidden; background: #e7d5b6 }
+    canvas { width: 100%; height: 100%; display: block }
+    .caption { position: absolute; left: 18px; top: 18px; padding: 8px 12px; background: #19231ed9; border-radius: 6px; font-size: 14px }
+    .fade { position: absolute; inset: 0; background: #19231e; opacity: 0; pointer-events: none }
+    button, select { color: #f4eddd; background: #29382f; border: 1px solid #637166; border-radius: 7px; padding: 10px 14px; font: inherit; cursor: pointer }
+    button[aria-pressed="true"] { background: #e5b869; color: #19231e }
+    .controls > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 5vw 20px; color: #d8d4c8; font-size: 14px }
+    .legend span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--coat); margin-right: 6px }
+  </style>
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <header><h1>Galope de la sortija</h1><a href="./">Volver al circuito</a></header>
+  <main>
+    <div class="stage" id="stage">
+      <canvas id="demo" aria-label="Cuatro jinetes galopan por la calle"></canvas>
+      <div class="caption" id="caption">Vista trasera</div>
+      <div class="fade" id="fade"></div>
+    </div>
+    <div class="controls">
+      <div>
+        <button id="pause">Pausar</button><button id="restart">Reiniciar</button>
+      </div>
+      <div aria-label="Cámara">
+        <button data-view="rear" aria-pressed="true">Trasera</button>
+        <button data-view="side" aria-pressed="false">Lateral</button>
+      </div>
+      <div><label for="speed">Velocidad</label>
+        <select id="speed"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option></select>
+      </div>
+    </div>
+    <div class="legend">
+      <span style="--coat:#95502c">Castaño</span><span style="--coat:#c19452">Bayo</span>
+      <span style="--coat:#45414a">Morcillo</span><span style="--coat:#b65d36">Alazán</span>
+    </div>
+  </main>
+  <script type="module" src="./demostracion.js"></script>
+</body>
+</html>

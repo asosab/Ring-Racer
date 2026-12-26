@@ -1,37 +1,59 @@
-import { makeRider, dressRider, appearance } from './appearance.js';
+import { appearance } from './appearance.js';
 import * as T from 'three';
-import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js';
 import { createRaceClient } from './race-client.js';
-import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js';
+import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-1';
+import { makeRaceRider } from './race-rider.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
 let renderer;
 try {
-  renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false });
 } catch {
   $('message').textContent = 'Este juego necesita un navegador con gráficos 3D habilitados.';
   $('start').disabled = true;
   throw new Error('No se pudo iniciar la escena 3D');
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+let renderScale=Math.min(devicePixelRatio || 1,1.25);
+renderer.setPixelRatio(renderScale);
+const maxRenderScale=renderScale;
+let qualitySince=0, sampleCount=0, sampleMs=0, lastIncrease=0;
+const perfEnabled=new URLSearchParams(location.search).has('perf');
+const perfLabel=perfEnabled ? document.createElement('output') : null;
+if(perfLabel) {
+  perfLabel.className='render-stats';
+  canvas.parentElement.append(perfLabel);
+}
+function updateRenderQuality(now,frameMs) {
+  if(!qualitySince) qualitySince=now;
+  if(frameMs>0 && frameMs<200) {sampleCount++;sampleMs+=frameMs;}
+  if(now-qualitySince<2500) return;
+  const average=sampleMs/Math.max(1,sampleCount);
+  if(sampleCount>10 && average>25 && renderScale>.75) {
+    renderScale=Math.max(.75,renderScale-.15);
+    renderer.setPixelRatio(renderScale); lastIncrease=now;
+  } else if(sampleCount>10 && average<18 && renderScale<maxRenderScale && now-lastIncrease>8000) {
+    renderScale=Math.min(maxRenderScale,renderScale+.1);
+    renderer.setPixelRatio(renderScale); lastIncrease=now;
+  }
+  if(perfLabel) {
+    const info=renderer.info.render;
+    perfLabel.textContent=`${Math.round(1000/Math.max(1,average))} fps · ${info.calls} llamadas · ${Math.round(info.triangles/1000)}k triángulos · escala ${renderScale.toFixed(2)}`;
+  }
+  qualitySince=now; sampleCount=0; sampleMs=0;
+}
+renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = T.SRGBColorSpace;
 const scene = new T.Scene();
 scene.background = new T.Color(0xe6c8a4);
 scene.fog = new T.Fog(0xe6c8a4, 35, 100);
-const camera = new T.PerspectiveCamera(42, 1, 0.1, 150);
+const camera = new T.PerspectiveCamera(52, 1, 0.1, 150);
 scene.add(new T.HemisphereLight(0xfff1d5, 0x8b9b91, 2.1));
 const sun = new T.DirectionalLight(0xffe2aa, 2.5);
 sun.position.set(-12, 25, 13);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 25, bottom: -25, near: 1, far: 85 });
-sun.shadow.bias = -0.0005;
+sun.castShadow = false;
 scene.add(sun);
 const mats = new Map();
 function material(color) {
@@ -46,18 +68,24 @@ function mesh(parent, geometry, color, x, y, z, shadow = true) {
   parent.add(m);
   return m;
 }
-function box(p, c, x, y, z, a, b, d, s = true) {
-  return mesh(p, new T.BoxGeometry(a, b, d), c, x, y, z, s);
+const boxShape=new T.BoxGeometry(1,1,1);
+const sphereShape=new T.SphereGeometry(1,8,6);
+const rods=new Map();
+function box(p,c,x,y,z,a,b,d,s=true) {
+  const m=mesh(p,boxShape,c,x,y,z,s); m.scale.set(a,b,d); return m;
 }
 function oval(p, c, x, y, z, a, b, d) {
-  const m = mesh(p, new T.SphereGeometry(1, 12, 9), c, x, y, z);
+  const m = mesh(p, sphereShape, c, x, y, z);
   m.scale.set(a, b, d);
   return m;
 }
 function rod(p, c, a, b, r, r2 = r) {
   const start = new T.Vector3(...a), end = new T.Vector3(...b);
   const delta = end.clone().sub(start);
-  const m = mesh(p, new T.CylinderGeometry(r2, r, delta.length(), 8), c, 0, 0, 0);
+  const ratio=r2/r;
+  if(!rods.has(ratio)) rods.set(ratio,new T.CylinderGeometry(ratio,1,1,6));
+  const m=mesh(p,rods.get(ratio),c,0,0,0);
+  m.scale.set(r,delta.length(),r);
   m.position.copy(start).addScaledVector(delta, .5);
   m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize());
   return m;
@@ -174,7 +202,7 @@ function tree(x, z, scale = 1) {
 // A small crowd in period-inspired clothes.
 const people = [];
 function person(x, z, index, elevation = .16) {
-  const p = group(scene); p.position.set(x, elevation, z);
+  const p = group(scene); p.userData.dynamicScene=true; p.position.set(x, elevation, z);
   const cloth = [0xd3c2a0,0x64716b,0xa95840,0x8e8267,0xe7d6b3][index % 5];
   const skin = [0xb97e55,0x9f6849,0xd19b72][index % 3];
   const skirt = index % 3 === 0;
@@ -242,16 +270,16 @@ function glow(color) {
   return glowMaterials.get(color);
 }
 function lightDot(parent, color, x,y,z, radius) {
-  const m = new T.Mesh(new T.SphereGeometry(radius,8,6),glow(color));
-  m.position.set(x,y,z); parent.add(m); return m;
+  const m=new T.Mesh(sphereShape,glow(color));
+  m.position.set(x,y,z); m.scale.setScalar(radius); parent.add(m); return m;
 }
 function garland(a,b,sag) {
   let previous=a;
-  for(let i=1;i<=24;i++) {
-    const t=i/24;
+  for(let i=1;i<=12;i++) {
+    const t=i/12;
     const point=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t-Math.sin(t*Math.PI)*sag,a[2]+(b[2]-a[2])*t];
     rod(scene,0x36583a,previous,point,.027);
-    if(i%2===0) lightDot(scene,holidayColors[(i/2)%4],point[0],point[1]-.09,point[2],.065);
+    if(i%2===0) lightDot(scene,holidayColors[Math.floor(i/2)%4],point[0],point[1]-.09,point[2],.065);
     previous=point;
   }
 }
@@ -268,7 +296,7 @@ const sparkSources=[-18,-8,4,13].map((x,i)=>{
   friend.scale.setScalar(.54);
   const hand=[x+.24,1.05,-4.17];
   lightDot(scene,holidayColors[i],...hand,.055);
-  const burst=group(scene);
+  const burst=group(scene); burst.userData.dynamicScene=true;
   const particles=[];
   for(let j=0;j<24;j++) {
     const angle=j*Math.PI*2/24;
@@ -288,7 +316,7 @@ function drawSparks(events, time) {
     particles.forEach(({mesh,dx,dy,dz})=>{
       const spread=.08+age*1.05;
       mesh.position.set(dx*spread,dy*spread-age*age*.45,dz*spread);
-      mesh.scale.setScalar(Math.max(.02,1-age));
+      mesh.scale.setScalar(.035*Math.max(.02,1-age));
     });
   });
 }
@@ -323,43 +351,63 @@ for(const x of [-15.7,-14.9,-14.1]) {
     coin.rotation.z=.04*j;
   }
 }
-const rings = [];
-const lanes = [-2.7, -1.35, 0, 1.35, 2.7];
-const positions = [16];
-for (const x of positions) {
-  for (const z of [-4.2,4.2]) {
-    rod(scene, wood, [x,0,z],[x,4.4,z],.085);
-    oval(scene, 0xb99761, x, 4.43, z, .14,.14,.14);
+// Batch the stationary scenery by shape and material.
+function batchScenery() {
+  scene.updateMatrixWorld(true);
+  const batches=new Map();
+  function visit(o) {
+    if(o.userData.dynamicScene || o.isInstancedMesh) return;
+    if(o.isMesh) {
+      const key=o.geometry.uuid+':'+o.material.uuid;
+      if(!batches.has(key)) batches.set(key,[]);
+      batches.get(key).push(o);
+    }
+    for(const child of o.children) visit(child);
   }
-  rod(scene, darkWood, [x,4.32,-4.2],[x,4.32,4.2],.023);
-  rings.push(lanes.map(lane => {
-    const z=lane+.28;
-    rod(scene, darkWood, [x,4.32,z],[x,2.65,z],.018);
-    const ring = mesh(scene, new T.TorusGeometry(.23,.045,9,24), 0xeab64e, x, 2.42, z);
-    ring.rotation.y = Math.PI / 2;
-    return ring;
-  }));
+  visit(scene);
+  for(const list of batches.values()) {
+    if(list.length<2) continue;
+    const batch=new T.InstancedMesh(list[0].geometry,list[0].material,list.length);
+    list.forEach((o,i)=>{batch.setMatrixAt(i,o.matrixWorld); o.removeFromParent();});
+    batch.instanceMatrix.needsUpdate=true;
+    scene.add(batch);
+  }
 }
-// El circuito usa un personaje provisional hasta preparar la pose montada.
+batchScenery();
+const lanes=[-2.7,-1.35,0,1.35,2.7];
+for(const z of [-4.2,4.2]) {
+  rod(scene,wood,[16,0,z],[16,4.4,z],.085);
+  oval(scene,0xb99761,16,4.43,z,.14,.14,.14);
+}
+rod(scene,darkWood,[16,4.32,-4.2],[16,4.32,4.2],.023);
+rod(scene,darkWood,[16,4.32,0],[16,2.65,0],.018);
+const finishRing=mesh(scene,new T.TorusGeometry(.23,.045,6,18),0xeab64e,16,2.42,0);
+finishRing.rotation.y=Math.PI/2;
 const horse = group(scene);
+const contactShadow=new T.Mesh(new T.CircleGeometry(1,16),new T.MeshBasicMaterial({
+  color:0x382b1d,transparent:true,opacity:.22,depthWrite:false
+}));
+contactShadow.rotation.x=-Math.PI/2;
+contactShadow.scale.set(1.05,.39,1);
+contactShadow.position.y=.015;
+horse.add(contactShadow);
 const mount = group(horse);
-const baseHorse = makeHorse(horseDesigns[0]);
+mount.name = 'race-mount';
+const baseHorse = makeHorse(horseDesigns[0],{lite:true});
 mount.add(baseHorse.root);
-const rider = makeRider();
-horse.add(rider);
 let selectedAppearance = appearance();
 try {
   selectedAppearance=appearance(JSON.parse(localStorage.getItem('ring-racer-appearance') || '{}'));
 } catch {}
 $('rider-sex').value=selectedAppearance.sex;
 $('rider-color').value=selectedAppearance.color;
-dressRider(rider, selectedAppearance);
+const rider = makeRaceRider(baseHorse.body, selectedAppearance);
 function readAppearance() {
   return appearance({sex:$('rider-sex').value,color:$('rider-color').value});
 }
 function updateAppearance() {
   selectedAppearance=readAppearance();
-  dressRider(rider,selectedAppearance);
+  rider.setAppearance(selectedAppearance);
   try {localStorage.setItem('ring-racer-appearance',JSON.stringify(selectedAppearance));} catch {}
 }
 $('rider-sex').addEventListener('change',updateAppearance);
@@ -371,44 +419,10 @@ oval(lance, 0xd1a458, 1.85,0,0,.045,.045,.045);
 const reticle = document.createElement('div');
 reticle.className = 'reticle';
 canvas.parentElement.append(reticle);
-let horseMixer;
-const loader = new GLTFLoader();
-loader.setMeshoptDecoder(MeshoptDecoder);
-const crowdMixers = [];
-loader.load('./assets/publico-cruceno.glb', gltf => {
-  // The Tripo figure supplies a walk cycle for a few spectators.
-  const bounds = new T.Box3().setFromObject(gltf.scene);
-  const size = bounds.getSize(new T.Vector3());
-  const center = bounds.getCenter(new T.Vector3());
-  const makeFigure = () => {
-    const outer = new T.Group();
-    const inner = new T.Group();
-    const model = clone(gltf.scene);
-    inner.position.set(-center.x, -bounds.min.y, -center.z);
-    inner.add(model); outer.add(inner);
-    outer.scale.setScalar(1.68 / Math.max(size.y, .001));
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    return { outer, model };
-  };
-  for (const i of [3, 9, 15, 21, 27]) {
-    if (!people[i]) continue;
-    const old = people[i];
-    const { outer, model } = makeFigure();
-    outer.position.copy(old.position);
-    outer.rotation.y = i % 2 ? Math.PI / 5 : -Math.PI / 5;
-    scene.remove(old); scene.add(outer);
-    people[i] = outer;
-    if (gltf.animations.length) {
-      const mixer = new T.AnimationMixer(model);
-      const action = mixer.clipAction(gltf.animations[0]);
-      action.play(); action.time = i * .27; action.timeScale = .28;
-      crowdMixers.push(mixer);
-    }
-  }
-
-}, undefined, () => { /* Procedural figures remain visible. */ });
-horseMixer = horseAnimator(baseHorse);
-
+const targetLabel=document.createElement('div');
+targetLabel.className='target-label'; targetLabel.textContent='Sortija';
+canvas.parentElement.append(targetLabel);
+const horseMixer=horseAnimator(baseHorse);
 const state = { running: false, finished: false, x: -6, score: 0, hits: 0, elapsed: 0, aim: 2.42, lane: 0, phase:'idle' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let snapshot = null, ownId = '', sprint = false, view = 'street', lastSync = 0;
@@ -627,14 +641,25 @@ setInterval(async()=>{
 function actor(key) {
   if(!rivals.has(key)) {
     const copy=clone(horse); scene.add(copy);
-    const previous=copy.getObjectByName('horse-castano');
-    const variant=makeHorse(horseDesigns[(rivals.size+1)%horseDesigns.length]);
-    previous.parent.add(variant.root);
+    const previous=copy.getObjectByName('race-mount');
+    const newMount=new T.Group();
+    newMount.name='race-mount';
+    previous.parent.add(newMount);
+    const variant=makeHorse(horseDesigns[(rivals.size+1)%horseDesigns.length],{lite:true});
+    newMount.add(variant.root);
     previous.removeFromParent();
+    const mounted=makeRaceRider(variant.body);
     const mixer=horseAnimator(bindHorse(variant.root));
-    rivals.set(key,{copy,mixer});
+    rivals.set(key,{copy,mixer,mounted,mount:newMount});
   }
   return rivals.get(key);
+}
+function animateMount(mount,mixer,rider,dt,energy) {
+  if (!mixer) return;
+  const phase=mixer.update(dt,energy);
+  mount.position.y=Math.abs(Math.sin(phase))*.035*energy;
+  mount.rotation.z=Math.sin(phase-.6)*.035*energy;
+  rider.animate(phase,energy);
 }
 const balconyPoints=[[-3.4,2.65,-5.85],[2.1,2.65,-5.85]];
 function placeLabel(node, point) {
@@ -646,6 +671,7 @@ function placeLabel(node, point) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if(last) updateRenderQuality(now,now-last);
   const dt = last ? Math.min((now-last)/1000, .05) : 0;
   last = now; clock += dt;
   introTime+=dt;
@@ -680,7 +706,6 @@ function frame(now) {
   }
   const paused = false;
   const moving = state.running;
-  const gait = clock * (moving ? 10 : 2);
   const elapsedSync=clamp((now-lastSync)/1000,0,.18);
   const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
   const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
@@ -710,47 +735,51 @@ function frame(now) {
   racers.forEach((p,i)=>{
     if(!observed && p.id===ownId) return;
     const a=actor(p.id); visibleKeys.add(p.id);
-    if(a.look!==JSON.stringify(p.appearance)) {dressRider(a.copy,p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
+    if(a.look!==JSON.stringify(p.appearance)) {a.mounted.setAppearance(p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
     a.copy.visible=true; a.copy.position.set(p.x,0,lanes[i]??0);
     a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : p.scared ? Math.sin(clock*13)*.065 : 0;
-    if(a.mixer)a.mixer.update(dt);
+    animateMount(a.mount,a.mixer,a.mounted,dt,1);
   });
   if(!state.running && !observed) {
     for(const [i,x,z] of [[0,-3,1.35],[1,-10,-1.35]]) {
       const key='preview'+i, a=actor(key);visibleKeys.add(key);
       a.copy.visible=true;a.copy.position.set(x,0,z);
-      if(!a.look) {dressRider(a.copy,{sex:i?'mujer':'hombre',color:i?'rojo':'azul'});a.look='preview';}
-      if(a.mixer)a.mixer.update(dt*.25,.06);
+      if(!a.look) {a.mounted.setAppearance({sex:i?'mujer':'hombre',color:i?'rojo':'azul'});a.look='preview';}
+      animateMount(a.mount,a.mixer,a.mounted,dt*.25,.06);
     }
   }
   rivals.forEach((a,key)=>{if(!visibleKeys.has(key))a.copy.visible=false;});
-  rings.forEach((row,ri)=>row.forEach((ring,li)=>{
-    const list=observed?.players || (state.running?snapshot?.players:[]) || [];
-    const count=list.length || 1;
-    ring.visible=li<count && !list[li]?.attempts?.includes(ri);
-  }));
-  mount.position.y = moving ? Math.abs(Math.sin(gait)) * .035 : 0;
-  rider.position.y = moving ? Math.abs(Math.sin(gait)) * .04 : 0;
-  if (horseMixer && !paused) horseMixer.update(dt * (moving ? 1 : .25), moving ? 1 : .06);
+  finishRing.visible=!(racers.length && racers.some(p=>p.hits));
+  if (!paused) animateMount(mount,horseMixer,rider,dt*(moving?1:.25),moving?1:.06);
   const thrusting = performance.now() < thrustUntil;
   const angle = Math.atan2(state.aim - 1.85, 1.85);
   lance.rotation.z = angle;
   lance.position.x = thrusting ? .65 : .36;
   people.forEach((p,i) => { p.rotation.z = Math.sin(clock*1.4+i) * .018; });
   prizeWinner.visible=state.finished && !!snapshot?.players.some(p=>p.hits);
-  crowdMixers.forEach(m => { if (!paused) m.update(dt); });
   const focus=observed ? observed.players.reduce((s,p)=>s+p.x,0)/observed.players.length : ownX;
-  if(!state.running && view==='balcony') {
+  if(state.running) {
+    camera.position.set(focus-5.3,2.7,state.lane+.10);
+    camera.lookAt(focus+5.5,1.72,state.lane*.78);
+  } else if(view==='balcony') {
     camera.position.set(clamp(focus-3.5,-7.8,7.8),2.35,-5.65);
     camera.lookAt(focus+1.4,1.35,.2);
   } else {
-    camera.position.set(focus-4.2,3.15+Math.sin(clock*.7)*.06,6.6);
-    camera.lookAt(focus+1.25,1.7,state.running?state.lane:0);
+    camera.position.set(focus-4.2,3.15,6.6);
+    camera.lookAt(focus+1.25,1.7,0);
   }
+  camera.updateMatrixWorld();
   projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.28).project(camera);
   reticle.style.left = (projected.x*.5+.5)*100+'%';
   reticle.style.top = (-projected.y*.5+.5)*100+'%';
   reticle.style.display = state.running ? 'block' : 'none';
+  projected.set(16,2.42,0).project(camera);
+  const showTarget=state.running && ownX<11 && projected.z<1 && Math.abs(projected.x)<.95 && Math.abs(projected.y)<.9;
+  targetLabel.style.display=showTarget?'block':'none';
+  if(showTarget) {
+    targetLabel.style.left=(projected.x*.5+.5)*100+'%';
+    targetLabel.style.top=(-projected.y*.5+.5)*100+'%';
+  }
   if(!state.running && view==='street') balconyPoints.forEach((p,i)=>placeLabel($('resident-'+(i+1)),p));
   renderer.render(scene,camera);
 }

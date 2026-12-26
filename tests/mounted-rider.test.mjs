@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import * as T from 'three';
+import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
+import {fitModel} from '../mounted-rider.js';
+import {horseDesigns, makeHorse, poseHorse} from '../horse-models.js';
+
+// Keep the real skeleton and geometry while omitting textures in Node.
+async function loadRig(sex) {
+  const file=await readFile(new URL('../assets/jinete-'+sex+'.glb', import.meta.url));
+  const jsonLength=file.readUInt32LE(12);
+  const json=JSON.parse(file.subarray(20,20+jsonLength).toString());
+  delete json.images; delete json.textures; delete json.materials; delete json.samplers;
+  for (const mesh of json.meshes) for (const primitive of mesh.primitives) delete primitive.material;
+  const text=Buffer.from(JSON.stringify(json));
+  const padded=Buffer.alloc(Math.ceil(text.length/4)*4,0x20);
+  text.copy(padded);
+  const binary=file.subarray(20+jsonLength);
+  const header=Buffer.alloc(20);
+  header.writeUInt32LE(0x46546c67,0); header.writeUInt32LE(2,4);
+  header.writeUInt32LE(20+padded.length+binary.length,8);
+  header.writeUInt32LE(padded.length,12); header.writeUInt32LE(0x4e4f534a,16);
+  const data=Buffer.concat([header,padded,binary]);
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')).scene;
+}
+function findBone(root,name) {
+  let found;
+  root.traverse(o=>{if(o.isBone && o.name.replace(/[^a-z0-9]/gi,'').toLowerCase().endsWith('mixamorig'+name.toLowerCase())) found=o;});
+  return found;
+}
+for (const sex of ['hombre','mujer']) {
+  test('mount '+sex+' on the saddle and animate the spine',async()=>{
+    const source=await loadRig(sex);
+    const horse=makeHorse(horseDesigns[0]);
+    const fitted=fitModel(source,horse.body);
+    assert.ok(fitted);
+    horse.root.updateMatrixWorld(true);
+    const hips=findBone(fitted.wrapper,'Hips').getWorldPosition(new T.Vector3());
+    assert.ok(hips.distanceTo(new T.Vector3(-.07,1.62,0))<.01);
+    const left=findBone(fitted.wrapper,'LeftFoot').getWorldPosition(new T.Vector3());
+    const right=findBone(fitted.wrapper,'RightFoot').getWorldPosition(new T.Vector3());
+    assert.ok(left.z*right.z<0);
+    assert.ok(left.y<hips.y && right.y<hips.y);
+    fitted.animate(1,1);
+    poseHorse(horse,1,1);
+    horse.root.updateMatrixWorld(true);
+    assert.ok(Number.isFinite(findBone(fitted.wrapper,'Head').getWorldPosition(new T.Vector3()).y));
+  });
+}
+test('four distinct horse coats',()=>{
+  assert.equal(horseDesigns.length,4);
+  assert.equal(new Set(horseDesigns.map(d=>d.coat)).size,4);
+});

@@ -7,10 +7,14 @@ export const horseDesigns = [
   { id:'bayo', name:'Bayo', coat:0xc19452, light:0xd5ac70, dark:0x805b35,
     mane:0xe0c38c, hoof:0x66513c, blanket:0x426887, marking:'lista' },
   { id:'morcillo', name:'Morcillo', coat:0x45414a, light:0x605862, dark:0x302c34,
-    mane:0x28232b, hoof:0x363039, blanket:0x91483c, marking:'calcetines' }
+    mane:0x28232b, hoof:0x363039, blanket:0x91483c, marking:'calcetines' },
+  { id:'alazan', name:'Alazán', coat:0xb65d36, light:0xd17c4c, dark:0x713722,
+    mane:0x79391f, hoof:0x594033, blanket:0x78558a, marking:'estrella' }
 ];
 
 const materials = new Map();
+let lowDetail=false;
+const eggShapes=new Map();
 function mat(color) {
   if (!materials.has(color)) materials.set(color,new T.MeshStandardMaterial({color,roughness:.88}));
   return materials.get(color);
@@ -24,7 +28,9 @@ function add(parent,geometry,color,x=0,y=0,z=0) {
   return mesh;
 }
 function egg(p,c,x,y,z,a,b,d) {
-  const m=add(p,new T.SphereGeometry(1,20,14),c,x,y,z);
+  const key=lowDetail?'small':'full';
+  if(!eggShapes.has(key)) eggShapes.set(key,new T.SphereGeometry(1,lowDetail?8:20,lowDetail?6:14));
+  const m=add(p,eggShapes.get(key),c,x,y,z);
   m.scale.set(a,b,d);
   return m;
 }
@@ -41,7 +47,7 @@ function group(parent,name,x=0,y=0,z=0) {
 function sweep(parent,color,sections,detail=false) {
   const curve=new T.CatmullRomCurve3(sections.map(s=>new T.Vector3(...s.slice(0,3))));
   const radii=new T.CatmullRomCurve3(sections.map((s,i)=>new T.Vector3(i,s[3],s[4])),false,'catmullrom',.35);
-  const pos=[],idx=[], steps=(sections.length-1)*(detail?12:5), sides=detail?48:16;
+  const pos=[],idx=[], steps=(sections.length-1)*(lowDetail?(detail?5:3):(detail?12:5)), sides=lowDetail?8:(detail?48:16);
   for(let i=0;i<=steps;i++) {
     const u=i/steps, p=curve.getPoint(u), tangent=curve.getTangent(u);
     const across=new T.Vector3(0,0,1);
@@ -67,7 +73,7 @@ function sweep(parent,color,sections,detail=false) {
 }
 function cord(p,c,points,r) {
   const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));
-  return add(p,new T.TubeGeometry(curve,20,r,8,false),c);
+  return add(p,new T.TubeGeometry(curve,lowDetail?8:20,r,lowDetail?5:8,false),c);
 }
 function paintFace(mesh,design) {
   if(design.marking==='calcetines') return;
@@ -90,7 +96,8 @@ function paintFace(mesh,design) {
   mesh.material.vertexColors=true;
 }
 
-export function makeHorse(design=horseDesigns[0]) {
+export function makeHorse(design=horseDesigns[0], options={}) {
+  lowDetail=!!options.lite;
   const d=typeof design==='string' ? horseDesigns.find(v=>v.id===design) || horseDesigns[0] : design;
   const root=new T.Group();
   root.name='horse-'+d.id;
@@ -185,21 +192,23 @@ export function makeHorse(design=horseDesigns[0]) {
     limbs.push({front,side,hip,middle,lower,ankle,hoof});
   }
   root.userData.horseDesign=d.id;
+  lowDetail=false;
   return {root,body,head,tail,limbs};
 }
 
 // Absolute angles make the pose independent of frame rate and previous poses.
 export function poseHorse(horse,phase=0,energy=1) {
   for(const leg of horse.limbs) {
-    const offset=leg.front ? (leg.side>0?0:Math.PI) : (leg.side>0?Math.PI*.76:Math.PI*1.76);
+    const offset=leg.front ? (leg.side>0?0:Math.PI*.55)
+      : (leg.side>0?Math.PI*1.25:Math.PI*1.65);
     const t=phase+offset;
     const lift=Math.max(0,Math.cos(t));
-    leg.hip.rotation.z=Math.sin(t)*.53*energy;
-    leg.middle.rotation.z=(leg.front?-1:1)*lift*.34*energy;
-    leg.lower.rotation.z=(leg.front?1:-1)*lift*.39*energy;
-    leg.ankle.rotation.z=lift*.14*energy;
+    leg.hip.rotation.z=Math.sin(t)*.68*energy;
+    leg.middle.rotation.z=(leg.front?-1:1)*lift*.43*energy;
+    leg.lower.rotation.z=(leg.front?1:-1)*lift*.50*energy;
+    leg.ankle.rotation.z=lift*.20*energy;
   }
-  horse.head.rotation.z=Math.sin(phase*2)*.035*energy;
+  horse.head.rotation.z=Math.sin(phase-.5)*.055*energy;
   horse.tail.rotation.z=Math.sin(phase)*.13*energy;
   horse.tail.rotation.x=Math.cos(phase)*.10*energy;
 }
@@ -226,6 +235,7 @@ export function horseAnimator(horse) {
     update(dt,energy=1) {
       phase+=dt*9;
       poseHorse(horse,phase,energy);
+      return phase;
     }
   };
 }
