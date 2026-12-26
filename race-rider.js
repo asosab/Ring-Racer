@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {appearance, colors} from './appearance.js';
+import {mergeRigidParts} from './rigid-parts.js';
 
 // A small, shared set of shapes keeps the race riders inexpensive to draw.
 const sphere=new T.SphereGeometry(1,8,6);
@@ -33,6 +34,7 @@ export function makeRaceRider(seat,initial={}) {
   egg(torso,skin,.02,.66,0,.14,.18,.14);
   egg(torso,hair,-.07,.71,0,.12,.13,.14);
   const braid=egg(torso,hair,-.17,.48,0,.06,.19,.06);
+  braid.userData.keepSeparate=true;
   const brim=part(torso,cylinder,hat,.02,.81,0); brim.scale.set(.30,.035,.30);
   const crown=part(torso,cylinder,hat,.02,.89,0); crown.scale.set(.15,.15,.15);
   const band=part(torso,cylinder,leather,.02,.83,0); band.scale.set(.158,.035,.158);
@@ -51,6 +53,7 @@ export function makeRaceRider(seat,initial={}) {
     braid.visible=look.sex==='mujer';
   }
   setAppearance(initial);
+  mergeRigidParts(root);
   return {setAppearance,animate(phase,energy=1) {
     torso.rotation.z=-.08+Math.sin(phase*2-.5)*.045*energy;
   }};

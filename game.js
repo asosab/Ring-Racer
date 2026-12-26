@@ -3,8 +3,9 @@ import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js';
 import { createRaceClient } from './race-client.js';
-import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-1';
-import { makeRaceRider } from './race-rider.js';
+import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
+import { makeRaceRider } from './race-rider.js?v=race-2';
+import { mergeRigidParts } from './rigid-parts.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
@@ -221,6 +222,7 @@ function person(x, z, index, elevation = .16) {
     oval(p,0xc5ad87,0,1.22,0,.25,.11,.17);
   }
   p.rotation.y = Math.PI * .1;
+  mergeRigidParts(p);
   people.push(p);
   return p;
 }
@@ -784,3 +786,4 @@ function frame(now) {
   renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
+

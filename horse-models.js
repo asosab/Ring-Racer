@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {mergeRigidParts} from './rigid-parts.js';
 
 // Local coordinates: +X forward, +Y up, +Z the horse's left side.
 export const horseDesigns = [
@@ -192,6 +193,7 @@ export function makeHorse(design=horseDesigns[0], options={}) {
     limbs.push({front,side,hip,middle,lower,ankle,hoof});
   }
   root.userData.horseDesign=d.id;
+  if(lowDetail) mergeRigidParts(root);
   lowDetail=false;
   return {root,body,head,tail,limbs};
 }
