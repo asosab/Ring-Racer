@@ -19,6 +19,13 @@ class SocialRoom:
     def _load_messages(self):
         if self.messages is not None:
             return
+        from mongo_store import database, mongo_errors
+        mongo = database()
+        if mongo is not None:
+            with mongo_errors():
+                rows = list(mongo.chat_messages.find({}, {'_id': 0}).sort('created', -1).limit(50))
+            self.messages = deque(reversed(rows), maxlen=50)
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS chat_messages (id TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, created REAL NOT NULL)')
@@ -68,8 +75,14 @@ class SocialRoom:
             raise ValueError('Escribí un mensaje después de entrar al circuito')
         self._load_messages()
         message = {'id': uuid.uuid4().hex, 'name': visitor['name'], 'text': text, 'created': time.time()}
-        with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute('INSERT INTO chat_messages (id, name, text, created) VALUES (:id, :name, :text, :created)', message)
+        from mongo_store import database, mongo_errors
+        mongo = database()
+        if mongo is not None:
+            with mongo_errors():
+                mongo.chat_messages.insert_one({'_id': message['id'], **message})
+        else:
+            with closing(sqlite3.connect(self.path)) as db, db:
+                db.execute('INSERT INTO chat_messages (id, name, text, created) VALUES (:id, :name, :text, :created)', message)
         self.messages.append(message)
 
     def snapshot(self):

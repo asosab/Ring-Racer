@@ -188,6 +188,10 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def log_message(self, format, *args):
+        if not os.environ.get('RING_RACER_QUIET'):
+            super().log_message(format, *args)
+
     def reply(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(status)
@@ -280,7 +284,9 @@ class GameHTTPServer(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    from mongo_store import database
+    database()
     threading.Thread(target=loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
     print(f"Ring Racer disponible en http://localhost:{port}", flush=True)
-    GameHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    GameHTTPServer((os.environ.get("RING_RACER_HOST", "0.0.0.0"), port), Handler).serve_forever()

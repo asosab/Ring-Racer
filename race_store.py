@@ -13,6 +13,13 @@ def database_path():
 
 
 def save_race(race, path=None):
+    from mongo_store import database, mongo_errors
+    db = database() if path is None else None
+    if db is not None:
+        with mongo_errors():
+            db.races.replace_one({'_id': race['id']}, {'_id': race['id'], 'result': race,
+                                 'finished_at': datetime.now(timezone.utc)}, upsert=True)
+        return
     path = Path(path) if path else database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db:
