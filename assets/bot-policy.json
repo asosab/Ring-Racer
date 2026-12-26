@@ -1,8 +1,8 @@
 {
-  "reaction_offset": -0.0226,
-  "aim_bias": -0.0097,
+  "reaction_offset": -0.0288,
+  "aim_bias": -0.0094,
   "reaction_noise": 0.48,
   "aim_noise": 0.12,
-  "evaluation_reward": 107.49,
+  "evaluation_reward": 82.79,
   "method": "cross-entropy search on simulated passes"
 }

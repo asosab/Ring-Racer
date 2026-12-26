@@ -18,8 +18,24 @@ class RaceTests(unittest.TestCase):
         p["x"] = game.RINGS[0] - 2.2
         game.strike(p, 2.42)
         game.strike(p, 2.42)
-        self.assertEqual(p["score"], 125)
         self.assertEqual(p["hits"], 1)
+        self.assertEqual(p["hit_time"], 0)
+
+    def test_late_or_early_strike_does_not_win(self):
+        p = game.player("Jinete")
+        p["x"] = game.RINGS[0] - 2.2 - 1
+        game.strike(p, 2.42)
+        self.assertEqual(p["hits"], 0)
+
+    def test_bump_only_slows_nearby_adjacent_rider(self):
+        a, b, c = [game.player(str(i)) for i in range(3)]
+        a["lane"], b["lane"], c["lane"] = 0, 1, 2
+        race = {"players": [a, b, c]}
+        game.bump(race, a, 1, 10)
+        self.assertEqual(b["slow_until"], 10.8)
+        self.assertEqual(c["slow_until"], 0)
+        game.bump(race, a, 1, 10.2)
+        self.assertEqual(b["slow_until"], 10.8)
 
     def test_one_race_at_a_time_and_solo_bots(self):
         first = {"id": "first", "phase": "waiting", "deadline": 1, "players": [game.player("Uno")]}

@@ -35,3 +35,8 @@
   .skip-intro {bottom:8px;right:8px;font-size:10px}
   .actions input {width:100%}
 }
+.appearance-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.appearance-field select{background:#192820;color:#f3ead6;border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;font-size:14px}
+.actions{align-items:end}
+.header nav a{align-self:center}
+@media(max-width:650px){.header nav a{font-size:11px}.appearance-field{flex:1}.appearance-field select{width:100%}}

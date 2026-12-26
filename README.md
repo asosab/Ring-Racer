@@ -6,7 +6,7 @@ Juego 3D de la sortija inspirado en la calle Beni de Santa Cruz de la Sierra. La
 
 Anotate junto a los caballos. Corren hasta cinco jinetes y se disputa una carrera por vez. Si ya hay cinco anotados, tu turno pasa a la siguiente. Mientras esperás, podés mirar desde la calle o desde el Altillo.
 
-Si se anota una sola persona, se suman cuatro rivales automáticos. Con dos o más personas corren únicamente humanos. Apuntá con el puntero o las flechas y pulsá espacio para ensartar. Mantené Mayús o el botón Acelerar para ganar velocidad. Cada acierto vale 100 puntos y uno centrado vale 125. El tiempo desempata la puntuación.
+Si se anota una sola persona, se suman cuatro rivales automáticos. Con dos o más personas corren únicamente humanos. Mantené Mayús o Acelerar para ganar velocidad. Apuntá con el ratón y hacé clic al llegar al único anillo. También podés pulsar espacio para ensartar. A y D producen un roce de juego con un rival cercano y lo demoran brevemente. Gana quien ensarte primero. Si nadie lo logra, no hay ganador.
 
 ## Ejecutar
 

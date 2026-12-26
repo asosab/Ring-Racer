@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ring Racer · Plantillas de personajes</title>
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .sheet {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#e8dfce;padding:16px;color:#24332b;border-radius:12px}
+    .view {margin:0;text-align:center;min-width:0}
+    .view canvas {width:100%;display:block;aspect-ratio:3/4}
+    .view figcaption {font-weight:700;padding:8px}
+    .sheet-tools {display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:20px 0}
+    .sheet-tools select {padding:10px}
+    .note-sheet {margin:16px 0}
+  </style>
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <header class="header"><a class="brand" href="./">RING RACER</a><nav><a href="./">Volver al circuito</a></nav></header>
+  <main>
+    <section class="heading"><div><p class="eyebrow">PERSONAJES · SANTA CRUZ</p><h1>Plantillas de los jinetes</h1></div></section>
+    <p>Vistas ortográficas del mismo modelo en pose de referencia. Usá la lámina para mantener la forma del sombrero, el rostro y las prendas durante la animación.</p>
+    <div class="sheet-tools">
+      <label>Personaje <select id="model"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select></label>
+      <button class="primary" id="save" disabled>Guardar lámina PNG</button>
+    </div>
+    <section class="sheet" id="sheet" aria-label="Vistas del personaje">
+      <figure class="view"><canvas></canvas><figcaption>Frente</figcaption></figure>
+      <figure class="view"><canvas></canvas><figcaption>Perfil</figcaption></figure>
+      <figure class="view"><canvas></canvas><figcaption>Espalda</figcaption></figure>
+    </section>
+    <p id="status" class="note-sheet" aria-live="polite">Cargando modelo…</p>
+    <p class="note-sheet">Ropa inspirada en Santa Cruz de comienzos del siglo XX. La adaptación para montar es interpretativa. Las vistas conservan la textura original de Tripo.</p>
+  </main>
+  <script type="module" src="./templates.js"></script>
+</body>
+</html>

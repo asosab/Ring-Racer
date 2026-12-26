@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ring Racer · Estudio de caballos</title>
+  <link rel="stylesheet" href="./estudio-caballos.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="./">← Volver al circuito</a>
+      <p class="eyebrow">RING RACER · ESTUDIO DE MODELOS</p>
+      <h1>Caballos de la sortija</h1>
+      <p class="intro">Tres pelajes con la misma estructura de articulaciones y montura.</p>
+    </header>
+    <section aria-label="Diseños de caballos">
+      <div id="designs" class="designs"></div>
+      <div class="toolbar">
+        <label><input type="checkbox" id="joints"> Ver articulaciones</label>
+        <label><input type="checkbox" id="motion"> Reproducir marcha</label>
+        <button id="download">Guardar lámina PNG</button>
+      </div>
+      <div class="views">
+        <figure><canvas id="front" width="900" height="700"></canvas><figcaption><b>01</b> Frontal</figcaption></figure>
+        <figure><canvas id="side" width="900" height="700"></canvas><figcaption><b>02</b> Lateral</figcaption></figure>
+        <figure><canvas id="angle" width="900" height="700"></canvas><figcaption><b>03</b> En ángulo</figcaption></figure>
+      </div>
+      <p id="details" class="details"></p>
+      <p id="guide-note" hidden>Los puntos señalan los centros de giro. Las líneas unen las articulaciones de cada pata.</p>
+    </section>
+  </main>
+  <script type="module" src="./estudio-caballos.js"></script>
+</body>
+</html>

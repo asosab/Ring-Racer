@@ -14,8 +14,8 @@ def reward(policy, samples):
     for reaction_noise, aim_noise in samples:
         distance = abs(offset + reaction_noise)
         error = abs(bias + aim_noise)
-        if distance <= 1.45 and error <= .25:
-            total += 100 + (25 if distance <= .65 and error <= .10 else 0)
+        if distance <= .65 and error <= .25:
+            total += 100 + (25 if distance <= .3 and error <= .10 else 0)
     return total / len(samples)
 
 samples = [(rng.gauss(0, .48), rng.gauss(0, .12)) for _ in range(1800)]

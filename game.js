@@ -5,6 +5,7 @@ import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js';
 import { createRaceClient } from './race-client.js';
+import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
@@ -204,21 +205,22 @@ for(const x of [-15.7,-14.9,-14.1]) {
 }
 const rings = [];
 const lanes = [-2.7, -1.35, 0, 1.35, 2.7];
-const positions = [-12, 2, 16];
+const positions = [16];
 for (const x of positions) {
   for (const z of [-4.2,4.2]) {
     rod(scene, wood, [x,0,z],[x,4.4,z],.085);
     oval(scene, 0xb99761, x, 4.43, z, .14,.14,.14);
   }
   rod(scene, darkWood, [x,4.32,-4.2],[x,4.32,4.2],.023);
-  rings.push(lanes.map(z => {
+  rings.push(lanes.map(lane => {
+    const z=lane+.28;
     rod(scene, darkWood, [x,4.32,z],[x,2.65,z],.018);
     const ring = mesh(scene, new T.TorusGeometry(.23,.045,9,24), 0xeab64e, x, 2.42, z);
     ring.rotation.y = Math.PI / 2;
     return ring;
   }));
 }
-// Rider and lance remain available even while the Tripo model is loading.
+// El circuito usa un personaje provisional hasta preparar la pose montada.
 const horse = group(scene);
 const mount = group(horse);
 const fallback = group(mount);
@@ -248,6 +250,11 @@ for (const x of [-.5,.48]) for (const z of [-.22,.22]) {
 const rider = makeRider();
 horse.add(rider);
 let selectedAppearance = appearance();
+try {
+  selectedAppearance=appearance(JSON.parse(localStorage.getItem('ring-racer-appearance') || '{}'));
+} catch {}
+$('rider-sex').value=selectedAppearance.sex;
+$('rider-color').value=selectedAppearance.color;
 dressRider(rider, selectedAppearance);
 function readAppearance() {
   return appearance({sex:$('rider-sex').value,color:$('rider-color').value});
@@ -255,11 +262,12 @@ function readAppearance() {
 function updateAppearance() {
   selectedAppearance=readAppearance();
   dressRider(rider,selectedAppearance);
+  try {localStorage.setItem('ring-racer-appearance',JSON.stringify(selectedAppearance));} catch {}
 }
 $('rider-sex').addEventListener('change',updateAppearance);
 $('rider-color').addEventListener('change',updateAppearance);
 const lance = group(horse);
-lance.position.set(.36,1.85,.06);
+lance.position.set(.36,1.85,.28);
 rod(lance, 0x8c613a, [-.3,0,0],[1.85,0,0],.025,.018);
 oval(lance, 0xd1a458, 1.85,0,0,.045,.045,.045);
 const reticle = document.createElement('div');
@@ -338,6 +346,8 @@ function onRace(race, id) {
   state.finished=race.phase==='finished';
   $('thrust').disabled=!state.running;
   $('sprint-button').disabled=!state.running;
+  $('bump-left').disabled=!state.running;
+  $('bump-right').disabled=!state.running;
   $('rider-name').disabled=true;
   $('rider-sex').disabled=true; $('rider-color').disabled=true;
   if (race.phase==='waiting' || race.phase==='queued') {
@@ -347,11 +357,11 @@ function onRace(race, id) {
     $('message').textContent=race.phase==='queued' ? 'Turno '+race.queue_position+' · disfrutá la carrera' :
       'Salida en '+Math.ceil(race.countdown)+' s · '+race.players.length+'/5 jinetes';
   } else if (state.running && me) {
-    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
+    state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed; state.stumbling=me.stumbling;
     state.lane=lanes[race.players.indexOf(me)] ?? 0;
     $('start').disabled=true; $('start').textContent='En carrera';
-    $('control-title').textContent='Ensartá las sortijas';
-    $('message').textContent='Apuntá y pulsá espacio al acercarte';
+    $('control-title').textContent='Ensartá la sortija';
+    $('message').textContent='Apuntá con el ratón y hacé clic al llegar al anillo';
   } else if (state.finished && me && !$('results').open) {
     state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
     showResults(race);
@@ -360,21 +370,31 @@ function onRace(race, id) {
 }
 function showResults(race) {
   const ranking=$('ranking'); ranking.replaceChildren();
-  const sorted=[...race.players].sort((a,b)=>b.score-a.score || a.elapsed-b.elapsed);
+  const sorted=[...race.players].sort((a,b)=>(b.hits-a.hits) || ((a.hit_time??a.elapsed)-(b.hit_time??b.elapsed)));
+  const tied=sorted[0]?.hits && sorted[1]?.hits && Math.abs(sorted[0].hit_time-sorted[1].hit_time)<.001;
+  const headline=document.createElement('p');
+  headline.textContent=!sorted[0]?.hits ? 'Nadie ensartó la sortija' : tied ? 'Empate en primer lugar' : 'Ganador: '+sorted[0].name;
+  ranking.append(headline);
   sorted.forEach((p,i)=>{
     const row=document.createElement('p');
-    row.textContent=(i+1)+'. '+p.name+(p.bot?' · rival automático':'')+' · '+p.score+' puntos · '+p.elapsed.toFixed(1)+' s';
+    row.textContent=(i+1)+'. '+p.name+(p.bot?' · rival automático':'')+' · '+(p.hits?'Ensartó':'Falló')+' · '+p.elapsed.toFixed(2)+' s';
     ranking.append(row);
   });
   $('results').showModal();
 }
 function updateHud() {
-  $('score').textContent = String(state.score).padStart(3,'0');
-  $('hits').textContent = state.hits + ' / 3';
+  $('score').textContent = state.finished ? 'Final' : state.running ? 'En pista' : 'Listo';
+  $('hits').textContent = state.hits + ' / 1';
   $('timer').textContent = state.running || state.finished ? state.elapsed.toFixed(1) + ' s' : '—';
-  $('progress-bar').style.width = clamp((state.x + 26) / 52 * 100, 0, 100) + '%';
+  $('progress-bar').style.width = clamp((state.x + 26) / 41 * 100, 0, 100) + '%';
 }
 let thrustUntil = 0;
+let bumpUntil = 0, bumpDirection = 0;
+function tryBump(direction) {
+  if(!state.running) return;
+  bumpDirection=direction; bumpUntil=performance.now()+280;
+  client.action(state.aim,sprint,false,direction);
+}
 function thrust() {
   if (!state.running) return;
   thrustUntil = performance.now() + 260;
@@ -392,6 +412,7 @@ async function resetStreet() {
   $('start').disabled=false; $('start').textContent='Anotarme'; $('rider-name').disabled=false;
   $('rider-sex').disabled=false; $('rider-color').disabled=false;
   $('thrust').disabled=true; $('sprint-button').disabled=true;
+  $('bump-left').disabled=true; $('bump-right').disabled=true;
   $('control-title').textContent='Jinetes frente al Altillo';
   $('message').textContent='Anotate junto a los caballos';
   updateHud();
@@ -409,6 +430,7 @@ canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect();
     state.aim = 2.85 - clamp((e.clientY - r.top) / r.height, 0, 1) * .95;
   }
+  if(state.running && e.button===0) thrust();
 });
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
@@ -421,11 +443,18 @@ document.addEventListener('keydown', e => {
   if (e.code==='ShiftLeft' && state.running && !sprint) {
     sprint=true; client.action(state.aim,true);
   }
+  if(state.running && !e.repeat && ['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+    tryBump(['KeyA','ArrowLeft'].includes(e.code)?-1:1);
+  }
 });
 document.addEventListener('keyup',e=>{
   if(e.code==='ShiftLeft' && sprint){sprint=false;client.action(state.aim,false);}
 });
 const sprintButton=$('sprint-button');
+for(const [id,dir] of [['bump-left',-1],['bump-right',1]]) {
+  $(id).onclick=()=>tryBump(dir);
+}
 sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();sprintButton.setPointerCapture(e.pointerId);sprint=true;client.action(state.aim,true);});
 for(const event of ['pointerup','pointercancel']) sprintButton.addEventListener(event,()=>{sprint=false;client.action(state.aim,false);});
 for (const [button, dialog] of [['rules-button','rules'],['map-button','map'],['history-button','history'],['resident-1','history'],['resident-2','history']]) {
@@ -489,8 +518,11 @@ setInterval(async()=>{
 function actor(key) {
   if(!rivals.has(key)) {
     const copy=clone(horse); scene.add(copy);
-    let mixer=null;
-    if(horseClip) {mixer=new T.AnimationMixer(copy);mixer.clipAction(horseClip).play();}
+    const previous=copy.getObjectByName('horse-castano');
+    const variant=makeHorse(horseDesigns[(rivals.size+1)%horseDesigns.length]);
+    previous.parent.add(variant.root);
+    previous.removeFromParent();
+    const mixer=horseAnimator(bindHorse(variant.root));
     rivals.set(key,{copy,mixer});
   }
   return rivals.get(key);
@@ -534,10 +566,12 @@ function frame(now) {
   const moving = state.running;
   const gait = clock * (moving ? 10 : 2);
   const elapsedSync=clamp((now-lastSync)/1000,0,.18);
-  const ownX=state.running ? Math.min(26,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
+  const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
   const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
   horse.visible=!observed;
   horse.position.set(ownX, 0, state.running ? state.lane : 0);
+  horse.rotation.z=state.running && state.stumbling ? Math.sin(clock*20)*.11 : 0;
+  horse.rotation.x=performance.now()<bumpUntil ? bumpDirection*.09 : 0;
   const visibleKeys=new Set();
   const racers=observed ? observed.players : state.running ? snapshot.players : [];
   racers.forEach((p,i)=>{
@@ -545,6 +579,7 @@ function frame(now) {
     const a=actor(p.id); visibleKeys.add(p.id);
     if(a.look!==JSON.stringify(p.appearance)) {dressRider(a.copy,p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
     a.copy.visible=true; a.copy.position.set(p.x,0,lanes[i]??0);
+    a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : 0;
     if(a.mixer)a.mixer.update(dt*2.1);
   });
   if(!state.running && !observed) {
@@ -552,7 +587,7 @@ function frame(now) {
       const key='preview'+i, a=actor(key);visibleKeys.add(key);
       a.copy.visible=true;a.copy.position.set(x,0,z);
       if(!a.look) {dressRider(a.copy,{sex:i?'mujer':'hombre',color:i?'rojo':'azul'});a.look='preview';}
-      if(a.mixer)a.mixer.update(dt*.25);
+      if(a.mixer)a.mixer.update(dt*.25,.06);
     }
   }
   rivals.forEach((a,key)=>{if(!visibleKeys.has(key))a.copy.visible=false;});
@@ -563,8 +598,7 @@ function frame(now) {
   }));
   mount.position.y = moving ? Math.abs(Math.sin(gait)) * .035 : 0;
   rider.position.y = moving ? Math.abs(Math.sin(gait)) * .04 : 0;
-  legs.forEach((leg,i) => { leg.rotation.z = moving ? Math.sin(gait + [0,Math.PI,Math.PI,0][i]) * .52 : 0; });
-  if (horseMixer && !paused) horseMixer.update(dt * (moving ? 2.1 : .25));
+  if (horseMixer && !paused) horseMixer.update(dt * (moving ? 1 : .25), moving ? 1 : .06);
   const thrusting = performance.now() < thrustUntil;
   const angle = Math.atan2(state.aim - 1.85, 1.85);
   lance.rotation.z = angle;
@@ -579,7 +613,7 @@ function frame(now) {
     camera.position.set(focus-4.2,3.15+Math.sin(clock*.7)*.06,6.6);
     camera.lookAt(focus+1.25,1.7,state.running?state.lane:0);
   }
-  projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.06).project(camera);
+  projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.28).project(camera);
   reticle.style.left = (projected.x*.5+.5)*100+'%';
   reticle.style.top = (-projected.y*.5+.5)*100+'%';
   reticle.style.display = state.running ? 'block' : 'none';

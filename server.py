@@ -10,7 +10,7 @@ from urllib.parse import urlparse, parse_qs
 
 ROOT = Path(__file__).resolve().parent
 POLICY = json.loads((ROOT / "assets/bot-policy.json").read_text(encoding="utf-8"))
-RINGS = [-12, 2, 16]
+RINGS = [16]
 LOCK = threading.Lock()
 RACES = {}
 QUEUE = []
@@ -20,18 +20,23 @@ MAX_RIDERS = 5
 def identifier():
     return uuid.uuid4().hex
 
-def player(name, bot=False):
+def player(name, bot=False, appearance=None):
+    look = appearance if isinstance(appearance, dict) else {}
+    look = {"sex": "mujer" if look.get("sex") == "mujer" else "hombre",
+            "color": look.get("color") if look.get("color") in ("verde", "azul", "rojo", "ocre", "crema") else "verde"}
     return {"id": identifier(), "name": name, "bot": bot, "x": -26.0,
+            "appearance": look,
             "score": 0, "hits": 0, "attempts": set(), "sprint": False,
-            "elapsed": 0.0, "finished": False, "offsets": {}, "aims": {}}
+            "elapsed": 0.0, "finished": False, "offsets": {}, "aims": {},
+            "hit_time": None, "slow_until": 0, "bump_at": -10, "lane": 0}
 
-def enqueue(name):
+def enqueue(name, appearance=None):
     if not QUEUE or len(QUEUE[-1]["players"]) >= MAX_RIDERS:
         QUEUE.append({"id": identifier(), "phase": "queued", "players": [], "deadline": None})
         if not ACTIVE and len(QUEUE) == 1:
             QUEUE[0]["phase"] = "waiting"
             QUEUE[0]["deadline"] = time.monotonic() + 10
-    p = player(name)
+    p = player(name, appearance=appearance)
     QUEUE[-1]["players"].append(p)
     return p, QUEUE[-1]
 
@@ -47,14 +52,25 @@ def strike(p, aim, ring_index=None):
         return
     p["attempts"].add(index)
     error = abs(aim - 2.42)
-    if error <= .25:
+    if error <= .25 and distance <= .65:
         p["hits"] += 1
-        p["score"] += 125 if error <= .10 and distance <= .65 else 100
+        p["hit_time"] = p["elapsed"]
+
+def bump(race, p, direction, now):
+    if direction not in (-1, 1) or p["finished"] or now - p["bump_at"] < 1.5:
+        return
+    p["bump_at"] = now
+    target = next((q for q in race["players"] if q["lane"] == p["lane"] + direction
+                   and not q["finished"] and abs(q["x"] - p["x"]) <= 1.6), None)
+    if target:
+        target["slow_until"] = max(target["slow_until"], now + .8)
 
 def make_bot(n):
     p = player(["Don Mateo", "Doña Carmen", "Don Julián", "Doña Rosa"][n % 4], True)
-    p["offsets"] = {i: POLICY["reaction_offset"] + random.gauss(0, POLICY["reaction_noise"]) for i in range(3)}
-    p["aims"] = {i: 2.42 + POLICY["aim_bias"] + random.gauss(0, POLICY["aim_noise"]) for i in range(3)}
+    p["appearance"] = {"sex": "mujer" if n % 2 else "hombre",
+                       "color": ["azul", "rojo", "ocre", "crema"][n % 4]}
+    p["offsets"] = {i: POLICY["reaction_offset"] + random.gauss(0, POLICY["reaction_noise"]) for i in range(len(RINGS))}
+    p["aims"] = {i: 2.42 + POLICY["aim_bias"] + random.gauss(0, POLICY["aim_noise"]) for i in range(len(RINGS))}
     p["sprint"] = n % 2 == 0
     return p
 
@@ -72,6 +88,8 @@ def tick():
             race["players"].extend([make_bot(i) for i in range(4)])
         race["phase"] = "running"
         race["last"] = now
+        for i, p in enumerate(race["players"]):
+            p["lane"] = i
         RACES[race["id"]] = race
         ACTIVE = race
     for race in list(RACES.values()):
@@ -82,17 +100,21 @@ def tick():
         for p in race["players"]:
             if p["finished"]:
                 continue
-            p["elapsed"] += dt
-            p["x"] += dt * (7.2 if p["sprint"] else 5.8)
+            speed = (7.2 if p["sprint"] else 5.8) * (.55 if now < p["slow_until"] else 1)
+            step = min(dt, max(0, (15 - p["x"]) / speed))
+            p["elapsed"] += step
+            p["x"] += step * speed
             if p["bot"]:
                 for i, x in enumerate(RINGS):
                     if i not in p["attempts"] and x - (p["x"] + 2.2) <= p["offsets"][i]:
                         strike(p, p["aims"][i], i)
+                if random.random() < dt * .18:
+                    bump(race, p, random.choice((-1, 1)), now)
             for i, x in enumerate(RINGS):
                 if p["x"] + 2.2 > x + 1.45:
                     p["attempts"].add(i)
-            if p["x"] >= 26:
-                p["x"] = 26
+            if p["x"] >= 15 - 1e-8:
+                p["x"] = 15
                 p["finished"] = True
         if all(p["finished"] for p in race["players"]):
             race["phase"] = "finished"
@@ -112,7 +134,8 @@ def public(race):
             "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
             "queue_position": QUEUE.index(race) + 1 if race in QUEUE else 0,
             "spectating": public(ACTIVE) if ACTIVE and ACTIVE is not race else None,
-            "players": [{**{k: p[k] for k in ("id", "name", "bot", "x", "score", "hits", "elapsed", "finished")},
+            "players": [{**{k: p[k] for k in ("id", "name", "bot", "appearance", "x", "score", "hits", "elapsed", "finished", "hit_time", "lane")},
+                         "stumbling": p["slow_until"] > time.monotonic(),
                          "attempts": sorted(p["attempts"])}
                         for p in race["players"]]}
 
@@ -161,7 +184,7 @@ class Handler(SimpleHTTPRequestHandler):
             tick()
             if path == "/api/join":
                 name = str(data.get("name", "")).strip()[:24] or "Jinete"
-                p, race = enqueue(name)
+                p, race = enqueue(name, data.get("appearance"))
                 return self.reply({"player": p["id"], "race": public(race)})
             key, pid = data.get("race"), data.get("player")
             race = RACES.get(key) or next((r for r in QUEUE if r["id"] == key), None)
@@ -175,6 +198,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply({"ok": True})
             if path == "/api/action" and race["phase"] == "running":
                 p["sprint"] = bool(data.get("sprint", False))
+                if data.get("bump") in (-1, 1):
+                    bump(race, p, data["bump"], time.monotonic())
                 if data.get("strike"):
                     try:
                         aim = float(data.get("aim", 2.42))
