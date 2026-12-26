@@ -1,5 +1,6 @@
 """Serve Ring Racer and coordinate shared races on one game server."""
 import json
+import os
 import random
 import sqlite3
 import threading
@@ -9,11 +10,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from race_store import save_race
+from social_room import SocialRoom
 
 ROOT = Path(__file__).resolve().parent
 POLICY = json.loads((ROOT / "assets/bot-policy.json").read_text(encoding="utf-8"))
 RINGS = [16]
 LOCK = threading.Lock()
+SOCIAL = SocialRoom()
 RACES = {}
 QUEUE = []
 ACTIVE = None
@@ -198,6 +201,13 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlparse(self.path)
         if path.path == "/api/status":
             return self.reply({"mode": "shared"})
+        if path.path == "/api/social":
+            with LOCK:
+                try:
+                    data = SOCIAL.snapshot()
+                except (OSError, sqlite3.Error):
+                    return self.reply({"error": "No se pudo cargar el chat"}, 503)
+            return self.reply(data)
         if path.path == "/api/current":
             with LOCK:
                 data = public(ACTIVE) if ACTIVE else None
@@ -223,6 +233,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply({"error": "Datos inválidos"}, 400)
         path = urlparse(self.path).path
         with LOCK:
+            if path in ("/api/presence", "/api/chat", "/api/social-leave"):
+                try:
+                    if path == "/api/presence":
+                        SOCIAL.update(data)
+                    elif path == "/api/chat":
+                        SOCIAL.send(str(data.get("id", "")), data.get("text", ""))
+                    else:
+                        SOCIAL.visitors.pop(str(data.get("id", "")), None)
+                    return self.reply(SOCIAL.snapshot())
+                except (ValueError, TypeError, AttributeError):
+                    return self.reply({"error": "Datos del visitante o mensaje inválidos"}, 400)
+                except (OSError, sqlite3.Error):
+                    return self.reply({"error": "No se pudo guardar el chat"}, 503)
             tick()
             if path == "/api/join":
                 name = str(data.get("name", "")).strip()[:24] or "Jinete"
@@ -251,7 +274,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply({"ok": True})
             return self.reply({"error": "La acción no está disponible"}, 400)
 
+class GameHTTPServer(ThreadingHTTPServer):
+    # Browsers request many scene modules at once during the first visit.
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
     threading.Thread(target=loop, daemon=True).start()
-    print("Ring Racer disponible en http://localhost:8000", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
+    port = int(os.environ.get("PORT", "8000"))
+    print(f"Ring Racer disponible en http://localhost:{port}", flush=True)
+    GameHTTPServer(("0.0.0.0", port), Handler).serve_forever()

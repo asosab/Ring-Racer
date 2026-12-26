@@ -6,6 +6,8 @@ import { createRaceClient } from './race-client.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { makeRaceRider } from './race-rider.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
+import { createSocialUI } from './social-ui.js';
+import { createVisitors } from './visitors.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
@@ -430,6 +432,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let snapshot = null, ownId = '', sprint = false, view = 'street', lastSync = 0;
 const rivals = new Map();
 const client = createRaceClient(onRace);
+const visitors=createVisitors(scene,canvas.parentElement);
+const social=createSocialUI({isRacing:()=>state.running,getAppearance:()=>selectedAppearance,
+  getRacePlayer:()=>ownId,onVisitors:visitors.update});
 function onRace(race, id) {
   if (race.phase === 'error') {
     state.running=false; state.phase='idle'; $('message').textContent=race.error;
@@ -533,6 +538,7 @@ canvas.addEventListener('pointerdown', e => {
   if(state.running && e.button===0) thrust();
 });
 document.addEventListener('keydown', e => {
+  if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
   if (document.querySelector('dialog[open]')) return;
   if (['Space','ArrowUp','ArrowDown'].includes(e.code) && state.running) {
     e.preventDefault();
@@ -561,8 +567,8 @@ for (const [button, dialog] of [['rules-button','rules'],['map-button','map'],['
   $(button).onclick = () => { $(dialog).showModal(); };
   $(dialog).querySelector('.close').onclick = () => $(dialog).close();
 }
-$('street-view').onclick=()=>{view='street';};
-$('balcony-view').onclick=()=>{view='balcony';};
+$('street-view').onclick=()=>{view='street';social.setArea('street');};
+$('balcony-view').onclick=()=>{view='balcony';social.setArea('balcony');};
 const places = [
   {name:'Altillo Beni',lat:-17.78307,lon:-63.18025,color:'#e8ad61'},
   {name:'Plaza 24 de Septiembre',lat:-17.78329,lon:-63.18212,color:'#8bc6a0'},
@@ -700,6 +706,7 @@ function frame(now) {
     });
     return;
   }
+  social.updateMovement(dt);
   document.querySelector('.stage-tag').textContent='● CALLE BENI · RECREACIÓN';
   if($('start').disabled && state.phase==='idle') {
     $('start').disabled=false;
@@ -763,12 +770,16 @@ function frame(now) {
   if(state.running) {
     camera.position.set(focus-5.3,2.7,state.lane+.10);
     camera.lookAt(focus+5.5,1.72,state.lane*.78);
-  } else if(view==='balcony') {
-    camera.position.set(clamp(focus-3.5,-7.8,7.8),2.35,-5.65);
-    camera.lookAt(focus+1.4,1.35,.2);
+  } else if(observed && view==='balcony') {
+    camera.position.set(social.visitor.x-3.5,3.1,-5.4);
+    camera.lookAt(focus,1.35,0);
+  } else if(observed) {
+    camera.position.set(social.visitor.x-3.5,2.6,social.visitor.z+.5);
+    camera.lookAt(focus,1.5,0);
   } else {
-    camera.position.set(focus-4.2,3.15,6.6);
-    camera.lookAt(focus+1.25,1.7,0);
+    const v=social.visitor;
+    camera.position.set(v.x-4.2,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+3.7);
+    camera.lookAt(v.x+2.5,1.55,v.area==='balcony'?-2:v.z-1.1);
   }
   camera.updateMatrixWorld();
   projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.28).project(camera);
@@ -783,6 +794,8 @@ function frame(now) {
     targetLabel.style.top=(-projected.y*.5+.5)*100+'%';
   }
   if(!state.running && view==='street') balconyPoints.forEach((p,i)=>placeLabel($('resident-'+(i+1)),p));
+  visitors.render(camera,{...social.visitor,name:social.name,appearance:selectedAppearance},state.running,
+    racers,ownId,ownX,state.lane,lanes,dt);
   renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);

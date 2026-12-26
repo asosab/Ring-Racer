@@ -20,6 +20,12 @@ La versión actual usa nombres de juego para anotarse. El acceso por correo con 
 
 El servidor compartido guarda las carreras terminadas en una base SQLite llamada `ring-racer.sqlite3`. Por defecto queda en la carpeta hermana `ring-racer-data`. La variable `RING_RACER_DB` permite indicar otra ruta. Se guardan participantes, tiempos, resultados y efectos de la carrera. La versión estática de GitHub Pages no guarda carreras en el servidor.
 
+## Visitantes y conversación en directo
+
+Cada visitante conectado aparece con su nombre sobre el personaje. Puede pasear con las flechas o WASD, elegir la calle o el Altillo y mirar la carrera en curso. Al correr, su nombre aparece sobre el jinete. El chat bajo la escena comparte nombre y mensaje con los demás visitantes. El servidor conserva los últimos mensajes en SQLite y los muestra al volver a entrar.
+
+La presencia y el chat se actualizan aproximadamente cada segundo. Para compartirlos entre dispositivos, todos deben abrir la página servida por la misma instancia de `server.py`. GitHub Pages por sí solo no ejecuta ese servidor y muestra el chat como desconectado.
+
 La base todavía no vincula partidas a cuentas de correo. La instalación en Contabo está pendiente.
 
 ## Historia y geografía

@@ -1,0 +1,18 @@
+.social-panel{margin-top:16px;padding:18px 22px;background:#223329;border:1px solid #52624e;border-radius:14px}
+.social-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.social-heading h2{font:500 26px Georgia,serif;margin:0;color:#f3ead6}
+#social-status{font-size:12px;color:#d6c29a}
+.chat-messages{height:135px;overflow:auto;margin:12px 0;background:#17251e;border:1px solid #435344;border-radius:8px;padding:8px 12px;color:#f3ead6;overflow-wrap:anywhere}
+.chat-messages p{margin:5px 0;font-size:14px;line-height:1.4}
+.chat-messages strong{color:#e9b46b}.chat-messages time{color:#a7b4a5;font-size:11px}
+.chat-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.chat-form label{display:flex;flex-direction:column;gap:4px;color:#d1d9ca;font-size:12px}
+.chat-form label:nth-child(2){flex:1;min-width:160px}
+.chat-form input{width:100%;padding:10px 12px;background:#17251e;color:#f3ead6;border:1px solid #657360;border-radius:7px;font:inherit}
+.chat-form label:first-child{width:160px}.chat-form button:disabled{opacity:.5;cursor:default}
+.social-note{color:#b9c4b5;font-size:12px;margin:10px 0 0}
+.visitor-pad{display:flex;gap:6px;margin-top:8px}.visitor-pad button{background:#34473b;color:#f3ead6;border:1px solid #62745e;border-radius:6px;padding:5px 13px;touch-action:none}
+.visitor-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.visitor-label{position:absolute;transform:translate(-50%,-100%);background:#17251edb;color:#fff1d6;border:1px solid #eab66c80;border-radius:10px;padding:2px 6px;font:600 11px system-ui;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.visitor-label.own-label{color:#ffe1a0;border-color:#eab66c}
+@media(max-width:650px){.social-panel{padding:14px}.chat-form label:first-child{width:100%}.social-heading h2{font-size:22px}}

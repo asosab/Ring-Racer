@@ -1,0 +1,79 @@
+"""Shared visitors and chat for the game scene."""
+from collections import deque
+from contextlib import closing
+import math
+import sqlite3
+import time
+import uuid
+
+from race_store import database_path
+
+
+class SocialRoom:
+    def __init__(self, path=None, clock=time.monotonic):
+        self.path = path or database_path()
+        self.clock = clock
+        self.visitors = {}
+        self.messages = None
+
+    def _load_messages(self):
+        if self.messages is not None:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('CREATE TABLE IF NOT EXISTS chat_messages (id TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, created REAL NOT NULL)')
+            rows = db.execute('SELECT id, name, text, created FROM chat_messages ORDER BY rowid DESC LIMIT 50').fetchall()
+        self.messages = deque((dict(zip(('id', 'name', 'text', 'created'), row)) for row in reversed(rows)), maxlen=50)
+
+    def _prune(self):
+        now = self.clock()
+        self.visitors = {key: value for key, value in self.visitors.items() if now - value['seen'] < 15}
+
+    @staticmethod
+    def _coordinate(value, default, low, high):
+        try:
+            value = float(value)
+            return min(high, max(low, value)) if math.isfinite(value) else default
+        except (TypeError, ValueError):
+            return default
+
+    def update(self, data):
+        self._prune()
+        key = str(data.get('id', ''))[:80]
+        if not key:
+            raise ValueError('Falta el visitante')
+        area = 'balcony' if data.get('area') == 'balcony' else 'street'
+        look = data.get('appearance') if isinstance(data.get('appearance'), dict) else {}
+        x = self._coordinate(data.get('x'), -6, -30 if area == 'street' else -5, 30 if area == 'street' else 5)
+        z = -5.85 if area == 'balcony' else self._coordinate(data.get('z'), -3.9, -4.5, 4.5)
+        if key not in self.visitors and data.get('spawn') and area == 'street':
+            slots = [-6, -3.5, -8.5, -1, 1.5, -11, 4, -13.5, 6.5, -16]
+            x = next((slot for slot in slots if all(p['area'] != 'street' or abs(p['x'] - slot) > 1.6
+                     or p['riding'] for p in self.visitors.values())), x)
+            z = -3.9
+        self.visitors[key] = {
+            'id': key, 'name': str(data.get('name', '')).strip()[:24] or 'Visitante',
+            'area': area, 'x': x, 'z': z,
+            'appearance': {'sex': 'mujer' if look.get('sex') == 'mujer' else 'hombre',
+                           'color': look.get('color') if look.get('color') in ('verde','azul','rojo','ocre','crema') else 'verde'},
+            'riding': bool(data.get('riding')), 'race_player': str(data.get('race_player', ''))[:80],
+            'seen': self.clock(),
+        }
+
+    def send(self, key, text):
+        self._prune()
+        visitor = self.visitors.get(key)
+        text = str(text).strip()[:280]
+        if not visitor or not text:
+            raise ValueError('Escribí un mensaje después de entrar al circuito')
+        self._load_messages()
+        message = {'id': uuid.uuid4().hex, 'name': visitor['name'], 'text': text, 'created': time.time()}
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('INSERT INTO chat_messages (id, name, text, created) VALUES (:id, :name, :text, :created)', message)
+        self.messages.append(message)
+
+    def snapshot(self):
+        self._prune()
+        self._load_messages()
+        return {'visitors': [{k: v for k, v in p.items() if k != 'seen'} for p in self.visitors.values()],
+                'messages': list(self.messages)}

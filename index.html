@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#17251f">
   <title>Ring Racer · La sortija de Santa Cruz</title>
   <link rel="stylesheet" href="./style.css?v=race-1">
+  <link rel="stylesheet" href="./social.css?v=1">
   <link rel="stylesheet" href="./experience.css?v=20261226-2">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -32,6 +33,13 @@
       <div id="view-controls"><button id="street-view">Desde la calle</button><button id="balcony-view">Desde el Altillo</button></div>
       <div class="progress"><div id="progress-bar"></div></div>
     </section>
+    <section class="social-panel" aria-labelledby="chat-title">
+      <div class="social-heading"><div><p class="eyebrow">EN DIRECTO</p><h2 id="chat-title">Conversación en la calle</h2></div><span id="social-status" role="status">Conectando…</span></div>
+      <div id="chat-messages" class="chat-messages" role="log" aria-label="Mensajes compartidos" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form"><label>Tu nombre <input id="social-name" maxlength="24" autocomplete="nickname" required></label><label>Mensaje <input id="chat-text" maxlength="280" placeholder="Escribí a los presentes…" required></label><button class="primary" id="chat-send" disabled>Enviar</button></form>
+      <p id="chat-feedback" class="social-note" role="status">Usá las flechas o WASD para pasear. Elegí calle o Altillo para cambiar de lugar.</p>
+      <div class="visitor-pad" aria-label="Mover personaje"><button type="button" data-move="up" aria-label="Avanzar">↑</button><button type="button" data-move="left" aria-label="Izquierda">←</button><button type="button" data-move="down" aria-label="Retroceder">↓</button><button type="button" data-move="right" aria-label="Derecha">→</button></div>
+    </section>
     <section class="controls">
       <div><p class="eyebrow">PUESTO DEL JINETE</p><h2 id="control-title">Listo para correr</h2><p id="control-hint">Apuntá a la sortija y pulsá espacio cuando estés cerca.</p></div>
       <div class="actions"><input id="rider-name" maxlength="24" aria-label="Nombre del jinete" placeholder="Nombre del jinete">
@@ -47,7 +55,7 @@
   <dialog id="results"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">CLASIFICACIÓN</p><h2>Resultado de la carrera</h2><div id="ranking"></div><button id="again" class="primary">Volver al circuito</button></dialog>
   <dialog id="rules"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">GUÍA DEL JINETE</p><h2>Cómo se juega</h2><ol><li>Anotate junto a los caballos. Corren hasta cinco jinetes. Si estás solo, se suman cuatro rivales automáticos.</li><li>Mantené Mayús o Acelerar para ganar velocidad. La vara va en la mano derecha.</li><li>Mové el ratón para apuntar. Al llegar al anillo del final de la calle, hacé clic o pulsá espacio para ensartarlo.</li><li>Podés usar A y D para rozar a un rival cercano a cada lado y demorarlo brevemente. El roce tiene una pausa antes de poder repetirse.</li><li>Los niños juegan con luces y pequeños estallidos junto a la calle. Un susto puede acelerar o demorar a un caballo por un momento.</li><li>Gana quien ensarte primero el anillo. Si nadie lo logra, no hay ganador. Mientras esperás, mirá desde la calle o el Altillo.</li></ol><p class="note">Los carriles, los roces y los turnos son adaptaciones del juego.</p></dialog>
   <dialog id="map"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">REFERENCIAS GEOGRÁFICAS</p><h2>El centro de Santa Cruz</h2><div id="map-graphic"></div><p class="note">Calles, edificios y parques proceden de OpenStreetMap. El trazo dorado señala la calle Beni. El circuito es una recreación histórica interpretativa.</p><div class="map-links"><a href="https://www.openstreetmap.org/way/1323027463" target="_blank" rel="noreferrer">Ver Altillo en OSM ↗</a><a href="https://www.google.com/maps/search/?api=1&query=Museo+Altillo+Beni+Santa+Cruz+Bolivia" target="_blank" rel="noreferrer">Ver en Google Maps ↗</a></div></dialog>
-  <script type="module" src="./game.js?v=race-2"></script>
+  <script type="module" src="./game.js?v=social-1"></script>
 </body>
 </html>
 
