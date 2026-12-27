@@ -1,7 +1,7 @@
 import { appearance } from './appearance.js';
 import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
-import { createCityIntro } from './city-intro.js';
+import { createCityIntro } from './city-intro.js?v=sentinel-1';
 import { createRaceClient } from './race-client.js?v=shared-2';
 import { createRaceControls } from './race-controls.js';
 import { createPlayerProfile } from './player-profile.js?v=shared-2';
@@ -598,32 +598,8 @@ let last = 0, clock = 0, watchSync=0;
 const projected = new T.Vector3();
 const aerial = createCityIntro();
 const launchParams=new URLSearchParams(location.search);
-let intro = !launchParams.has('anotarme') && !launchParams.has('continuar'), introTime = 0, watched = null;
-const introLabels=[...$('intro-labels').children];
-const ringPhotos=[
-  {file:'primer-anillo.jpg',title:'Primer anillo · Vista aérea',author:'Whiskeyouth',license:'CC BY-SA 4.0',
-    source:'https://commons.wikimedia.org/wiki/File:2021oct.18-sin_t%C3%ADtulo00003.jpg',terms:'https://creativecommons.org/licenses/by-sa/4.0/'},
-  {file:'segundo-anillo.jpg',title:'Segundo anillo · Vista de la avenida',author:'Eaparicio',license:'CC BY-SA 3.0',
-    source:'https://commons.wikimedia.org/wiki/File:SC_SecondRing.JPG',terms:'https://creativecommons.org/licenses/by-sa/3.0/'}
-];
-let photoIndex=-1;
-function showRingPhoto(index) {
-  $('ring-photo').hidden=false;
-  canvas.parentElement.classList.add('showing-photo');
-  if(photoIndex===index) return;
-  photoIndex=index;
-  const photo=ringPhotos[index];
-  $('ring-photo-image').src='./assets/anillos/'+photo.file;
-  $('ring-photo-image').alt=photo.title+' de Santa Cruz de la Sierra';
-  $('ring-photo-title').textContent=photo.title;
-  const credit=$('ring-photo-credit');
-  credit.replaceChildren(document.createTextNode(photo.author+' · '));
-  for(const [label,url] of [['Wikimedia Commons',photo.source],[photo.license,photo.terms]]) {
-    const link=document.createElement('a'); link.href=url; link.target='_blank'; link.rel='noreferrer';
-    link.textContent=label; credit.append(link,document.createTextNode(' · '));
-  }
-}
-$('skip-intro').onclick=()=>{intro=false;};
+let intro = !launchParams.has('anotarme') && !launchParams.has('continuar'), introTime = intro?0:9, watched = null;
+$('skip-intro').onclick=()=>{intro=false; introTime=9;};
 if(launchParams.has('anotarme')) {
   window.addEventListener('load',()=>{$('start').click();},{once:true});
 }
@@ -678,28 +654,22 @@ function frame(now) {
   if(last) updateRenderQuality(now,now-last);
   const dt = last ? Math.min((now-last)/1000, .05) : 0;
   last = now; clock += dt;
-  introTime+=dt;
-  if(introTime>11.8) intro=false;
+  if(intro && aerial.failed) { intro=false; introTime=9; }
+  if(!intro || aerial.ready) introTime+=dt;
+  if(introTime>=8.5) intro=false;
   $('skip-intro').style.display=intro?'block':'none';
-  $('intro-labels').style.display=intro?'block':'none';
   $('view-controls').style.display=!intro && !state.running?'flex':'none';
   $('street-labels').style.display=!intro && !state.running && view==='street'?'block':'none';
-  if(intro && introTime<4.8) {
-    $('start').disabled=true;
-    showRingPhoto(introTime<2.4?0:1);
-    return;
-  }
-  $('ring-photo').hidden=true;
-  canvas.parentElement.classList.remove('showing-photo');
+  const fade=intro ? Math.max(0,Math.min(1,(introTime-8)/.5))
+                   : Math.max(0,Math.min(1,(9-introTime)/.5));
+  $('intro-fade').style.opacity=fade;
+  $('satellite-credit').hidden=!intro;
   if(intro) {
-    document.querySelector('.stage-tag').textContent='VISTA AÉREA · ANILLOS ESQUEMÁTICOS';
-    $('message').textContent='Santa Cruz de la Sierra · De los anillos a la calle Beni';
+    document.querySelector('.stage-tag').textContent='IMAGEN SATELITAL · SENTINEL-2';
+    $('message').textContent=aerial.ready ? 'Santa Cruz de la Sierra · Hacia la calle Beni'
+                                         : 'Cargando el mapa de Santa Cruz';
     $('start').disabled=true;
-    const points=aerial.render(renderer,introTime-4.8,camera.aspect);
-    introLabels.forEach((node,i)=>{
-      const p=points[i];node.style.display=p.z<1&&Math.abs(p.x)<.93&&Math.abs(p.y)<.93?'block':'none';
-      node.style.left=(p.x*.5+.5)*100+'%';node.style.top=(-p.y*.5+.5)*100+'%';
-    });
+    if(aerial.ready) aerial.render(renderer,introTime,camera.aspect);
     return;
   }
   social.updateMovement(dt);
@@ -792,6 +762,17 @@ function frame(now) {
     const v=social.visitor;
     camera.position.set(v.x-4.2,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+3.7);
     camera.lookAt(v.x+2.5,1.55,v.area==='balcony'?-2:v.z-1.1);
+  }
+  // Move from the landing point to the visitor's normal street view.
+  if(!state.running && !observed && view==='street' && introTime>=8.5 && introTime<10.5) {
+    const u=Math.max(0,Math.min(1,(introTime-8.5)/2));
+    const amount=1-u*u*(3-2*u);
+    const direction=new T.Vector3();
+    camera.getWorldDirection(direction);
+    const target=camera.position.clone().addScaledVector(direction,8);
+    camera.position.lerp(new T.Vector3(0,2.5,6.6),amount);
+    target.lerp(new T.Vector3(0,1.8,-5.5),amount);
+    camera.lookAt(target);
   }
   camera.updateMatrixWorld();
   lance.updateWorldMatrix(true,false);

@@ -34,6 +34,10 @@ Abrí `http://localhost:8000`. Para el servicio compartido, todos deben entrar a
 
 El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante `RING_RACER_MONGO_URI`, selecciona la base independiente `ring-racer`. Al iniciar registra el catálogo geográfico y guarda carreras, mensajes y perfiles en esa base. La integración de NodeLab sirve la API compartida en `/api/ring-racer/api/`.
 
+## Vista inicial
+
+La presentación comienza con una imagen real de Sentinel-2 del 3 de septiembre de 2026. Contains modified Copernicus Sentinel data 2026. Al acercarse, pasa a la geometría vial de OpenStreetMap y llega al punto de Calle Beni más cercano al Altillo. La imagen tiene una resolución de 10 metros por píxel. Su procedencia figura en `assets/santa-cruz-sentinel.json`. Se puede regenerar con `python tools/build-satellite.py` y las dependencias indicadas en el script.
+
 ## Datos y referencias
 
 El catálogo `geografia/centro.json` contiene 457 segmentos viales y seis plazas y parques. La geometría procede de OpenStreetMap y el límite del primer anillo es aproximado. Los edificios, los interiores y el aspecto histórico de las plazas son interpretaciones. El circuito de postas sigue las vías disponibles y pasa cerca de los centros de las plazas. El trazado no incorpora sentidos únicos ni diferencias de altura.

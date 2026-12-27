@@ -7,7 +7,7 @@
   <title>Ring Racer · La sortija de Santa Cruz</title>
   <link rel="stylesheet" href="./style.css?v=race-1">
   <link rel="stylesheet" href="./social.css?v=1">
-  <link rel="stylesheet" href="./experience.css?v=20261226-2">
+  <link rel="stylesheet" href="./experience.css?v=sentinel-1">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -23,11 +23,8 @@
       <div class="hud"><div><small>ESTADO</small><strong id="score">Listo</strong></div><div><small>SORTIJA</small><strong id="hits">0 / 1</strong></div><div><small>TIEMPO</small><strong id="timer">—</strong></div></div>
       <div class="stage-message" id="message" aria-live="polite">Montá y preparate para la salida</div>
       <div class="holiday-event" id="holiday-event" role="status"></div>
-      <div id="intro-labels" aria-hidden="true"><span>Primer anillo</span><span>Segundo anillo</span><span>Tercer anillo</span><span>Cuarto anillo</span></div>
-      <figure id="ring-photo" hidden>
-        <img id="ring-photo-image" alt="">
-        <figcaption><strong id="ring-photo-title"></strong><span id="ring-photo-credit"></span></figcaption>
-      </figure>
+      <a id="satellite-credit" href="https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" target="_blank" rel="noreferrer" hidden>Contains modified Copernicus Sentinel data 2026 · 03/09/2026</a>
+      <div id="intro-fade" aria-hidden="true"></div>
       <button id="skip-intro" class="skip-intro">Saltar presentación →</button>
       <div id="street-labels"><button id="resident-1">Elvira Arenales</button><button id="resident-2">Candelaria Arenales</button></div>
       <div id="view-controls"><button id="street-view">Desde la calle</button><button id="balcony-view">Desde el Altillo</button></div>
@@ -63,7 +60,7 @@
 <li>Gana quien ensarte primero el único anillo. Si nadie lo logra, no hay ganador. Mientras esperás, mirá desde la calle o el Altillo.</li>
 </ol><p class="note">Los controles y los turnos son adaptaciones del juego.</p></dialog>
 <dialog id="map"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">REFERENCIAS GEOGRÁFICAS</p><h2>El centro de Santa Cruz</h2><div id="map-graphic"></div><p class="note">Calles, edificios y parques proceden de OpenStreetMap. El trazo dorado señala la calle Beni. El circuito es una recreación histórica interpretativa.</p><div class="map-links"><a href="https://www.openstreetmap.org/way/1323027463" target="_blank" rel="noreferrer">Ver Altillo en OSM ↗</a><a href="https://www.google.com/maps/search/?api=1&query=Museo+Altillo+Beni+Santa+Cruz+Bolivia" target="_blank" rel="noreferrer">Ver en Google Maps ↗</a></div></dialog>
-  <script type="module" src="./game.js?v=shared-3"></script>
+  <script type="module" src="./game.js?v=sentinel-1"></script>
 </body>
 </html>
 
