@@ -73,9 +73,9 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
     else visitor.z=-3.9;
     room.refresh();
   }
-  function updateMovement(dt) {
-    if(isRacing()) {keys.clear();return;}
-    const {x:dx,z:dz}=movementDirection(keys);
+  function updateMovement(dt,yaw=0) {
+    if(isRacing() || document.querySelector('dialog[open]')) {keys.clear();return;}
+    const {x:dx,z:dz}=movementDirection(keys,yaw);
     const step=Math.min(dt,.05)*3;
     visitor.x=Math.max(visitor.area==='balcony'?-5:-30,Math.min(visitor.area==='balcony'?5:30,visitor.x+dx*step));
     if(visitor.area==='street') visitor.z=Math.max(-4.5,Math.min(4.5,visitor.z+dz*step));

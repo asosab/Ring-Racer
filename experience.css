@@ -55,3 +55,5 @@
 #intro-fade{position:absolute;inset:0;background:#17251f;opacity:0;pointer-events:none;z-index:1}
 #satellite-credit{position:absolute;bottom:6px;left:8px;z-index:2;background:#17251fdf;color:#f4ead6;padding:3px 6px;border-radius:4px;font-size:9px;text-decoration:none}
 #satellite-credit[hidden]{display:none}
+
+.mouse-hint{position:absolute;right:14px;bottom:15px;z-index:2;pointer-events:none;background:#17251ee8;color:#fff1d6;border-radius:8px;padding:7px 10px;font-size:11px}@media(pointer:coarse){.mouse-hint{display:none}}
