@@ -49,6 +49,9 @@ try {
   const status=await (await get(api,'api/status')).json();
   assert.equal(status.race_revision,'motion-1','NodeLab aún no ejecuta la revisión de carrera');
   assert.equal(status.delivery,'api-only','NodeLab aún no está en modo API');
+  const root=await fetch(api,{signal:AbortSignal.timeout(30000),cache:'no-store'});
+  assert.equal(root.status,404,'NodeLab aún sirve una página del juego');
+  await root.body?.cancel();
   assert.equal(status.mode,'shared');
   const world=await (await get(api,'api/world')).json();
   assert.ok(world.roads.length>=400 && world.landmarks.length>0);
