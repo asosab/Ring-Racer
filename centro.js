@@ -7,6 +7,7 @@ import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
 import {makeHistoricalFigure} from './figura-historica.js';
+import {loadSharedCharacter} from './tripo-assets.js';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js';
@@ -171,6 +172,13 @@ async function start() {
   }
   buildHorse();
   for(const [i,z] of [2,7,12].entries()) {
+    if(i===0) {
+      loadSharedCharacter('mamanuela').then(g=>{
+        const figure=fitTripo(g,{height:1.72,yaw:-Math.PI/2});
+        figure.root.position.set(-2.5,.84,z);scene.add(figure.root);
+      }).catch(()=>{});
+      continue;
+    }
     const sex=i===1?'hombre':'mujer';
     const figure=makeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
     if(!figure) continue;

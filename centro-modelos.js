@@ -1,9 +1,8 @@
 import * as T from 'three';
-import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
+import {tripoLoader} from './tripo-assets.js';
 import {clone} from './vendor/utils/SkeletonUtils.js';
 
-const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),cache=new Map();
+const loader=tripoLoader,cache=new Map();
 export function loadTripo(name) {
   if(!cache.has(name)) cache.set(name,loader.loadAsync('./assets/'+name+'.glb').catch(e=>{cache.delete(name);throw e;}));
   return cache.get(name);

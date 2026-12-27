@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {clone} from './vendor/utils/SkeletonUtils.js';
+import {sharedCharacters,loadSharedCharacter,tripoLoader} from './tripo-assets.js';
 
 const canvases=[...document.querySelectorAll('.view canvas')];
 const renderers=canvases.map(canvas=>{
@@ -9,8 +9,11 @@ const renderers=canvases.map(canvas=>{
   r.outputColorSpace=T.SRGBColorSpace;
   return r;
 });
-const loader=new GLTFLoader(), cache=new Map();
+const loader=tripoLoader, cache=new Map();
 const select=document.querySelector('#model'), save=document.querySelector('#save');
+for(const [id,entry] of Object.entries(sharedCharacters)) {
+  const option=document.createElement('option');option.value=id;option.textContent=entry.name;select.append(option);
+}
 const status=document.querySelector('#status');
 let request=0;
 function draw(source) {
@@ -34,7 +37,8 @@ async function show() {
   const token=++request, name=select.value;
   save.disabled=true;status.textContent='Cargando modelo…';
   try {
-    if(!cache.has(name)) cache.set(name,loader.loadAsync('./assets/jinete-'+name+'.glb'));
+    if(!cache.has(name)) cache.set(name,sharedCharacters[name]
+      ?loadSharedCharacter(name):loader.loadAsync(name==='mujer'?'./assets/jinete-mujer-historica.glb':'./assets/jinete-hombre-historico.glb'));
     const gltf=await cache.get(name);
     if(token!==request)return;
     draw(gltf.scene);save.disabled=false;status.textContent='Modelo Tripo · Pose de referencia';

@@ -6,7 +6,8 @@ import { createRaceClient } from './race-client.js?v=shared-2';
 import { createRaceControls } from './race-controls.js';
 import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
-import {loadTripo,fitBuilding} from './centro-modelos.js';
+import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
+import {loadSharedCharacter} from './tripo-assets.js';
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
@@ -254,7 +255,11 @@ function person(x, z, index, elevation = .16) {
 }
 for (let i = 0; i < 40; i++) {
   const x = -35 + i * 1.8;
-  if (i % 7 !== 0) person(x, -4.65 - random() * .55, i);
+  if (i % 7 !== 0) {
+    const spectator=person(x, -4.65 - random() * .55, i);
+    const guest=({9:'mamanuela',12:'jinete-camba',18:'papa-noel',25:'percy'})[i];
+    if(guest) spectator.userData.sharedCharacter=guest;
+  }
 }
 // The gallery faces the street where the sortija takes place.
 person(-3.4, -5.85, 0, .84);
@@ -276,6 +281,15 @@ Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null))).t
     templates[sex]=bakeHistoricalFigure(sources[i],{sex,color:sex==='mujer'?'rojo':'crema'});
   }
   for(const person of people) {
+    if(person.userData.sharedCharacter) {
+      const id=person.userData.sharedCharacter;
+      loadSharedCharacter(id).then(g=>{
+        const figure=fitTripo(g,{height:1.72});
+        const facing=group(person);facing.rotation.y=-Math.PI/2;
+        person.clear();person.add(facing);facing.add(figure.root);
+      }).catch(()=>{});
+      continue;
+    }
     const template=templates[person.userData.figureSex];
     if(!template) continue;
     person.clear();

@@ -13,11 +13,16 @@ try {
     console.log('OK página',page||'inicio');
   }
   const scene=await (await get(pages,'centro.js')).text();
-  assert.match(scene,/altillo-historico-tripo/);
+  assert.ok(scene.includes('altillo-historico-tripo'),'La escena histórica aún no está publicada');
   for(const name of ['altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo']) {
     const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo',name);
+  }
+  for(const name of ['jinete-camba','mamanuela-camba','papa-noel-camba','percy','caballo-criollo']) {
+    const data=new Uint8Array(await (await get(pages,'assets/tripo-personajes/'+name+'.glb')).arrayBuffer());
+    assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
+    console.log('OK modelo compartido',name);
   }
   const status=await (await get(api,'api/status')).json();
   assert.equal(status.mode,'shared');

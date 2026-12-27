@@ -26,3 +26,9 @@ Las fotografías se consultaron para orientar el trabajo en Tripo Studio. No se 
 Las primeras conversiones de fotografía a modelo se hicieron en Tripo. Las fachadas resultantes perdieron partes del techo o incorporaron elementos de la calle. Para las versiones usadas en el juego se generaron nuevas casonas a partir de descripciones de las fotografías y de la fuente municipal. Los personajes del juego se generaron en pose neutra con la vestimenta de referencia y se riggearon en Tripo con el esqueleto Mixamo. El modelo independiente del sombrero proviene de la fotografía de Wikimedia Commons.
 
 El Altillo se ajusta al espacio disponible en la escena. Las casas se reutilizan con instancias en el centro. Los espectadores de la sortija usan poses congeladas de los modelos riggeados para compartir geometría. Los jinetes conservan el ajuste de manos y piernas a la montura. Si un modelo no carga, se mantiene la representación de respaldo.
+
+## Modelos compartidos
+
+La rama [codex/tripo-personajes](https://github.com/asosab/Ring-Racer/tree/codex/tripo-personajes/assets/tripo-personajes) contiene los archivos de `assets/tripo-personajes/`. La aportación incluye Jinete camba, Mamanuela Camba, Papá Noel Camba, Percy y Caballo criollo. Se conservan los archivos originales para facilitar futuras adaptaciones.
+
+La página [Plantillas](plantillas.html) permite ver cada modelo desde tres ángulos. Jinete camba se usa como jinete del juego. Mamanuela, Papá Noel y Percy aparecen como espectadores invitados en la calle. El caballo compartido se puede consultar en la lámina de modelos. Estos cuatro modelos vienen sin esqueleto, por lo que se muestran en su pose original.

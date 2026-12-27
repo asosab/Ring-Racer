@@ -3,6 +3,7 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.module.js';
 import { makeRider, dressRider, appearance, colors } from './appearance.js';
+import {loadSharedCharacter} from './tripo-assets.js';
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -10,7 +11,9 @@ const models = new Map();
 export function loadRiderSource(sex) {
   if (!models.has(sex)) {
     const historical=sex==='mujer'?'jinete-mujer-historica.glb':'jinete-hombre-historico.glb';
-    models.set(sex, loader.loadAsync('./assets/' + historical)
+    const source=sex==='hombre'?loadSharedCharacter('jinete-camba'):loader.loadAsync('./assets/' + historical);
+    models.set(sex, source
+      .catch(()=>loader.loadAsync('./assets/' + historical))
       .catch(()=>loader.loadAsync('./assets/jinete-' + sex + '.glb')).then(g => g.scene)
       .catch(error => { models.delete(sex); throw error; }));
   }
