@@ -24,10 +24,10 @@ try {
     assert.ok((await (await get(pages,file)).text()).length>0,file);
   }
   const scene=await (await get(pages,'centro.js')).text();
-  assert.ok(scene.includes('altillo-fachada-tripo'),'La fachada actualizada aún no está publicada');
+  assert.ok(scene.includes('altillo-beni-rectangular-tripo'),'La fachada actualizada aún no está publicada');
   const altillo=await (await get(pages,'altillo-historico.js')).text();
   assert.ok(altillo.includes('moveAltillo') && altillo.includes('altilloSurface'),'Falta la navegación del balcón');
-  for(const name of ['altillo-baranda-tripo','altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
+  for(const name of ['altillo-baranda-tripo','altillo-beni-rectangular-tripo','altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
     const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo',name);

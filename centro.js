@@ -1,3 +1,4 @@
+import {createAltilloFacade} from './altillo-facade.js';
 import {loadWalkingSource} from './walking-models.js';
 import {gameApiUrl} from './game-api.js?v=shared-2';
 import * as T from 'three';
@@ -86,8 +87,8 @@ function altillo(x,z,source,rail) {
   }
   box(0x84462e,0,4.47,0,18,.18,.24);
   mergeRigidParts(fallback);
-  const model=source && fitBuilding(source,{width:17.5,depth:7.6,height:4.55,yaw:source.userData.frontYaw??-Math.PI/2});
-  if(model) {model.position.y+=ALTILLO_RISE;model.position.z-=2.3;root.add(model);fallback.visible=false;}
+  const model=source && createAltilloFacade(T,source);
+  if(model) {model.position.y+=ALTILLO_RISE;root.add(model);fallback.visible=false;}
 }
 function sortijaMarker() {
   const group=new T.Group();scene.add(group);
@@ -136,10 +137,10 @@ async function loadWorld() {
 }
 async function loadModels() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models={};
-  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-fachada-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
+  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
-  if(models.altillo) models.altillo.userData.frontYaw=Math.PI;
+
   if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
   if(models.facade) models.facade=orientFacade(models.facade);
