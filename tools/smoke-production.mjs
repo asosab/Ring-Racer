@@ -24,7 +24,13 @@ try {
     assert.ok((await (await get(pages,file)).text()).length>0,file);
   }
   const scene=await (await get(pages,'centro.js')).text();
-  assert.ok(scene.includes('altillo-fachada-tripo'),'La fachada actualizada aún no está publicada');
+  assert.ok(scene.includes('altillo-beni-rectangular-tripo'),'La fachada actualizada aún no está publicada');
+  assert.ok(landing.includes('altillo-beni-vista.webp'),'El álbum aún no incluye el Altillo');
+  const photo=new Uint8Array(await (await get(pages,'assets/altillo-beni-vista.webp')).arrayBuffer());
+  assert.equal(String.fromCharCode(...photo.slice(8,12)),'WEBP');
+  const facade=new Uint8Array(await (await get(pages,'assets/altillo-beni-rectangular-tripo.glb')).arrayBuffer());
+  assert.equal(String.fromCharCode(...facade.slice(0,4)),'glTF');
+  console.log('OK fachada y álbum del Altillo');
   for(const name of ['altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
     const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);

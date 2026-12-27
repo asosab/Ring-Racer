@@ -2,7 +2,7 @@
 
 ## Entrega a producción
 
-Cada cambio de este proyecto debe publicarse en producción al terminar la tarea. La página pública es https://asosab.github.io/Ring-Racer/ y el repositorio es https://github.com/asosab/Ring-Racer. La rama publicada de Pages es `main`. Actualiza la rama desde el remoto, integra los cambios de la tarea y publica el commit en `main` sin sobrescribir cambios ajenos.
+Siempre publica cada cambio solicitado en producción al terminar la tarea, sin pedir confirmación adicional. El smoke se realiza directamente contra la versión desplegada en producción. La página pública es https://asosab.github.io/Ring-Racer/ y el repositorio es https://github.com/asosab/Ring-Racer. La rama publicada de Pages es `main`. Actualiza la rama desde el remoto, integra los cambios de la tarea y publica el commit en `main` sin sobrescribir cambios ajenos.
 
 Cuando el cambio afecte al servicio compartido, actualiza también la integración de NodeLab y sus archivos de juego mediante el procedimiento de despliegue disponible. La API pública del juego está en https://api.statetty.com/api/ring-racer/. Verifica que el servidor esté ejecutando la versión publicada.
 

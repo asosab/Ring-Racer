@@ -1,3 +1,4 @@
+import {createAltilloFacade} from './altillo-facade.js';
 import {streetView} from './street-movement.js';
 import {createMouseLook} from './mouse-look.js';
 import { appearance } from './appearance.js';
@@ -106,19 +107,27 @@ let seed = 8421;
 function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const wood = 0x72503a, darkWood = 0x493323, tile = 0x9f5235, plaster = 0xe8d6b4;
 box(scene, 0xb19770, 0, -.24, 0, 150, .4, 90, false);
-box(scene, 0xb99970, 0, -.025, 0, 90, .05, 9, false);
-box(scene, 0xcab394, 0, .06, -5.15, 90, .17, 1.5);
-box(scene, 0xcab394, 0, .06, 5.15, 90, .17, 1.5);
-// Small patches of earth give the unpaved street a varied surface.
-const flecks = new T.InstancedMesh(new T.CircleGeometry(1, 6), material(0xad8c63), 900);
+// Calle Beni has two lanes, with a narrow raised sidewalk on each side.
+box(scene, 0x706c63, 0, -.025, 0, 90, .05, 7.2, false);
+box(scene, 0xb3a28d, 0, .06, -4.18, 90, .17, 1.16);
+box(scene, 0xb3a28d, 0, .06, 4.18, 90, .17, 1.16);
+// Hexagonal paving follows the street surface.
 const dummy = new T.Object3D();
-for (let i = 0; i < 900; i++) {
-  dummy.position.set(random() * 88 - 44, .006, random() * 8.7 - 4.35);
-  dummy.rotation.set(-Math.PI / 2, 0, random() * Math.PI);
-  dummy.scale.set(.025 + random() * .12, .015 + random() * .045, 1);
-  dummy.updateMatrix(); flecks.setMatrixAt(i, dummy.matrix);
+const pavingPoints=[], paverRadius=.22, rowStep=Math.sqrt(3)*paverRadius;
+for(let col=0,x=-44.7;x<44.8;col++,x+=1.5*paverRadius) {
+  for(let z=-3.6+rowStep/2+(col%2)*rowStep/2;z<3.6-rowStep/3;z+=rowStep)
+    pavingPoints.push([x,z]);
 }
-flecks.receiveShadow = true; scene.add(flecks);
+const paving=new T.InstancedMesh(new T.CircleGeometry(paverRadius*.97,6),material(0xffffff),pavingPoints.length);
+pavingPoints.forEach(([x,z],i)=>{
+  dummy.position.set(x,.008,z);
+  dummy.rotation.set(-Math.PI/2,0,0);
+  dummy.scale.set(1,1,1);dummy.updateMatrix();
+  paving.setMatrixAt(i,dummy.matrix);
+  const shade=[0x827c70,0x8c8578,0x898174,0x857e72][Math.abs((i*37+Math.floor(i/19)*11)%4)];
+  paving.setColorAt(i,new T.Color(shade));
+});
+paving.receiveShadow=true;scene.add(paving);
 function roof(p, width, depth, height, color) {
   const slope = .30;
   for (const side of [-1, 1]) {
@@ -202,13 +211,13 @@ function altilloBeni() {
 const altilloFallback=altilloBeni();
 const altilloBase=createAltilloBase();
 altilloBase.position.z=-8.55;altilloBase.userData.dynamicScene=true;scene.add(altilloBase);
-house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
-house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
-house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
-house(30, -8.7, 13, 4.4, 3.4, 0xd8b895);
-house(-24, 20, 15, 4, 3.5, 0xd4b288, false, -1);
-house(0, 21, 17, 4, 3.5, 0xe3c9a3, false, -1);
-house(23, 20, 16, 4, 3.5, 0xc9a77d, false, -1);
+house(-16, -8.2, 13, 4.5, 3.4, 0xd0ad85);
+house(-30, -8.1, 13, 4.4, 3.7, 0xe3c399);
+house(16, -8.2, 13, 4.5, 3.8, 0xe3bd93);
+house(30, -8.1, 13, 4.4, 3.4, 0xd8b895);
+house(-24, 8.1, 15, 4, 3.5, 0xd4b288, false, -1);
+house(0, 8.5, 17, 4, 3.5, 0xe3c9a3, false, -1);
+house(23, 8.1, 16, 4, 3.5, 0xc9a77d, false, -1);
 function replaceBuilding(fallback,source,dimensions) {
   const model=fitBuilding(source,dimensions);
   if(!model) return;
@@ -216,11 +225,11 @@ function replaceBuilding(fallback,source,dimensions) {
   placement.position.copy(fallback.position);placement.quaternion.copy(fallback.quaternion);
   placement.add(model);fallback.visible=false;
 }
-loadTripo('altillo-fachada-tripo').then(g=>{
-  replaceBuilding(altilloFallback,g.scene,{width:17.5,depth:7.6,height:4.55,yaw:Math.PI});
-}).catch(()=>loadTripo('altillo-historico-tripo').then(g=>{
-  replaceBuilding(altilloFallback,g.scene,{width:17,depth:7.6,height:4.55});
-})).catch(()=>{});
+loadTripo('altillo-beni-rectangular-tripo').then(g=>{
+  const placement=group(scene);
+  placement.position.copy(altilloFallback.position);
+  placement.add(createAltilloFacade(T,g.scene));altilloFallback.visible=false;
+}).catch(()=>{});
 loadTripo('casa-crucena-tripo').then(g=>{
   for(const house of historicHouses) replaceBuilding(house.fallback,g.scene,house);
 }).catch(()=>{});
@@ -232,7 +241,7 @@ function tree(x, z, scale = 1) {
     oval(p, i % 2 ? 0x647d4a : 0x748a51, Math.cos(a) * .8, 3 + random(), Math.sin(a) * .7, 1.05, 1.1, .95);
   }
 }
-[-35,-22,11,25,37].forEach(x => tree(x, -5.7, .8 + random() * .2));
+[-35,-22,11,25,37].forEach(x => tree(x, -5.1, .8 + random() * .2));
 // A small crowd in period-inspired clothes.
 const people = [];
 function person(x, z, index, elevation = .16) {
@@ -263,7 +272,7 @@ function person(x, z, index, elevation = .16) {
 for (let i = 0; i < 40; i++) {
   const x = -35 + i * 1.8;
   if (i % 7 !== 0) {
-    const spectator=person(x, -4.65 - random() * .55, i);
+    const spectator=person(x, -3.95 - random() * .45, i);
     const guest=({9:'mamanuela',12:'jinete-camba',18:'papa-noel'})[i];
     if(guest) spectator.userData.sharedCharacter=guest;
   }
@@ -848,7 +857,7 @@ function frame(now) {
     const direction=new T.Vector3();
     camera.getWorldDirection(direction);
     const target=camera.position.clone().addScaledVector(direction,8);
-    camera.position.lerp(new T.Vector3(0,2.5,6.6),amount);
+    camera.position.lerp(new T.Vector3(0,2.5,4.15),amount);
     target.lerp(new T.Vector3(0,1.8,-5.5),amount);
     camera.lookAt(target);
   }
