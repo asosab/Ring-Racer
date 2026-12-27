@@ -8,9 +8,9 @@ class Element {
   append(child) {this.children.push(child);child.parent=this;}
   remove() {if(this.parent) this.parent.children=this.parent.children.filter(c=>c!==this);}
   setAttribute() {}
-  addEventListener(name,fn) {this.events.set(name,fn);}
-  removeEventListener(name) {this.events.delete(name);}
-  emit(name,event) {this.events.get(name)?.(event);}
+  addEventListener(name,fn) {if(!this.events.has(name)) this.events.set(name,new Set());this.events.get(name).add(fn);}
+  removeEventListener(name,fn) {const f=this.events.get(name);f?.delete(fn);if(!f?.size)this.events.delete(name);}
+  emit(name,event) {for(const fn of this.events.get(name)||[]) fn(event);}
   setPointerCapture() {}
 }
 globalThis.document={createElement:()=>new Element()};

@@ -343,6 +343,7 @@ async function start() {
   function frame(now) {
     const dt=Math.min(.05,(now-previous)/1000);previous=now;
     const steer=Number(keys.has('right'))-Number(keys.has('left'));
+    cameraControls.setEnabled(!document.querySelector('dialog[open]') && relayRace?.phase!=='running');
     const racing=relayRace?.phase==='running', team=racing?relayRace.relay?.teams.find(t=>t.id===relayId):null;
     const ridingRace=!!team && !team.finished;
     if(ridingRace) {
@@ -353,13 +354,18 @@ async function start() {
       yaw=heading;balcony=false;setMounted(true);
       relay.control({steer,throttle:keys.has('back')?.55:1,sprint:keys.has('forward')},now);
     } else {
-      yaw+=steer*dt*1.7;
-      if(steer)cameraControls.setYaw(cameraControls.getYaw()+steer*dt*1.7);
-      const speed=(Number(keys.has('forward'))-Number(keys.has('back')))*(mounted?5.2:2.8);
+      const forward=Number(keys.has('forward'))-Number(keys.has('back'));
+      const right=Number(keys.has('right'))-Number(keys.has('left'));
+      const length=Math.hypot(forward,right)||1;
+      const heading=cameraControls.getYaw();
+      const dx=(Math.cos(heading)*forward-Math.sin(heading)*right)/length;
+      const dz=(Math.sin(heading)*forward+Math.cos(heading)*right)/length;
+      const step=(mounted?5.2:2.8)*dt;
+      if(dx || dz) yaw=Math.atan2(dz,dx);
       if(balcony) {
-        z=Math.max(-1,Math.min(15,z+Math.sin(yaw)*speed*dt));
+        z=Math.max(-1,Math.min(15,z+dz*step));
       } else {
-        const [nx,nz]=nav.move(x,z,Math.cos(yaw)*speed*dt,Math.sin(yaw)*speed*dt);
+        const [nx,nz]=nav.move(x,z,dx*step,dz*step);
         x=nx;z=nz;
       }
     }
@@ -371,7 +377,7 @@ async function start() {
     const y=balcony?ALTILLO_FLOOR:0;
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
-    const moving=!!(team || keys.has('forward') || keys.has('back'));
+    const moving=!!(team || keys.size);
     walkingFigure?.update(now*.007,!mounted&&moving?1:0);
     const phase=animator.update(dt,mounted&&moving?1:.05);rider.animate(phase,mounted&&moving?1:0);
     tripoHorse?.update(dt,moving?1.8:0);

@@ -1,3 +1,4 @@
+import {createMouseLook} from './mouse-look.js';
 // Cámara en tercera persona. El arrastre permite mirar en cualquier dirección.
 export function createCentroCamera(camera,element,{
   yaw=0,pitch=.28,distance=4.5,targetHeight=1.35,resolveCamera
@@ -7,12 +8,12 @@ export function createCentroCamera(camera,element,{
   const oldTouchAction=element.style.touchAction;
   element.style.touchAction='none';
   function down(e) {
-    if(!enabled || pointer!==null || (e.pointerType==='mouse' && e.button!==0 && e.button!==2)) return;
+    if(!enabled || element.ownerDocument?.pointerLockElement===element || pointer!==null || (e.pointerType==='mouse' && e.button!==0 && e.button!==2)) return;
     pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;
     element.setPointerCapture?.(e.pointerId);
   }
   function move(e) {
-    if(!enabled || pointer!==e.pointerId) return;
+    if(!enabled || element.ownerDocument?.pointerLockElement===element || pointer!==e.pointerId) return;
     heading+=(e.clientX-lastX)*.006;
     elevation=clamp(elevation+(e.clientY-lastY)*.006,-.9,1.15);
     lastX=e.clientX;lastY=e.clientY;
@@ -30,6 +31,8 @@ export function createCentroCamera(camera,element,{
   element.addEventListener('lostpointercapture',up);
   element.addEventListener('wheel',wheel,{passive:false});
   element.addEventListener('contextmenu',menu);
+  const mouse=createMouseLook(element,{enabled:()=>enabled,drag:false,
+    onMove:(dx,dy)=>{heading+=dx*.006;elevation=clamp(elevation+dy*.006,-.9,1.15);}});
   function update(target) {
     const x=target.x,z=target.z,y=(target.y||0)+targetHeight;
     const horizontal=range*Math.cos(elevation);
@@ -39,8 +42,9 @@ export function createCentroCamera(camera,element,{
     camera.position.set(pos.x,pos.y,pos.z);
     camera.lookAt(x,y,z);
   }
-  function setEnabled(value) {enabled=!!value;if(!enabled) pointer=null;}
+  function setEnabled(value) {enabled=!!value;if(!enabled) {pointer=null;mouse.release();}}
   function dispose() {
+    mouse.dispose();
     element.removeEventListener('pointerdown',down);
     element.removeEventListener('pointermove',move);
     element.removeEventListener('pointerup',up);

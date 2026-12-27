@@ -25,3 +25,13 @@ test('diagonals keep the same speed and opposite keys cancel', () => {
   const stopped=movementDirection(['KeyW','ArrowDown','KeyA','ArrowRight']);
   assert.equal(Math.hypot(stopped.x,stopped.z),0);
 });
+
+test('looking around rotates movement while preserving screen directions', () => {
+  const initial=movementDirection(['KeyW']);
+  const turned=movementDirection(['KeyW'],Math.PI/2);
+  assert.ok(Math.abs(turned.x+initial.z)<1e-10);
+  assert.ok(Math.abs(turned.z-initial.x)<1e-10);
+  assert.deepEqual(movementDirection(['ArrowUp'],Math.PI/2),turned);
+  const right=movementDirection(['KeyD'],Math.PI/2);
+  assert.ok(Math.abs(turned.x*right.x+turned.z*right.z)<1e-10);
+});

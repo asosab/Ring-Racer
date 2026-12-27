@@ -1,4 +1,5 @@
-import {streetCamera} from './street-movement.js';
+import {streetView} from './street-movement.js';
+import {createMouseLook} from './mouse-look.js';
 import { appearance } from './appearance.js';
 import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
@@ -13,7 +14,7 @@ import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js?v=movement-1';
+import { createSocialUI } from './social-ui.js?v=mouse-1';
 import { createVisitors } from './visitors.js';
 
 const $ = id => document.getElementById(id);
@@ -515,6 +516,12 @@ let buttonSprint=false, lastControlSend=0, lastControlKey='';
 const visitors=createVisitors(scene,canvas.parentElement);
 const social=createSocialUI({profile,isRacing:()=>state.running,getAppearance:()=>selectedAppearance,
   getRacePlayer:()=>ownId,onVisitors:visitors.update});
+let lookYaw=0,lookPitch=0;
+const mouseLook=createMouseLook(canvas,{
+  enabled:()=>!intro && !state.running && !watched && view==='street' && !document.querySelector('dialog[open]'),
+  onMove:(dx,dy)=>{lookYaw=(lookYaw+dx*.0025)%(Math.PI*2);lookPitch=Math.max(-.9,Math.min(.9,lookPitch-dy*.0025));},
+  onChange:locked=>{$('mouse-hint').textContent=locked?'Ratón activo · Esc para liberar':'Clic en la escena para mirar con el ratón · WASD para moverse';}
+});
 function onRace(race, id) {
   if (race.phase === 'error') {
     state.running=false; state.phase='idle'; $('message').textContent=race.error;
@@ -740,7 +747,8 @@ function frame(now) {
     if(aerial.ready) aerial.render(renderer,introTime,camera.aspect);
     return;
   }
-  social.updateMovement(dt);
+  if(state.running || watched || view!=="street" || document.querySelector("dialog[open]")) mouseLook.release();
+  social.updateMovement(dt,view==="street"?lookYaw:0);
   document.querySelector('.stage-tag').textContent='● CALLE BENI · RECREACIÓN';
   if($('start').disabled && state.phase==='idle') {
     $('start').disabled=false;
@@ -828,8 +836,15 @@ function frame(now) {
     camera.lookAt(focus,1.5,0);
   } else {
     const v=social.visitor;
+<<<<<<< HEAD
     camera.position.set(v.x+streetCamera.positionX,v.area==='balcony'?3.25+ALTILLO_RISE:2.9,v.area==='balcony'?-5.4:v.z+streetCamera.positionZ);
     camera.lookAt(v.x+streetCamera.targetX,1.55,v.area==='balcony'?-2:v.z+streetCamera.targetZ);
+=======
+    const orbit=streetView(v.area==='balcony'?0:lookYaw,v.area==='balcony'?0:lookPitch);
+    camera.position.set(v.x+orbit.position.x,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+orbit.position.z);
+    if(v.area==='balcony') camera.lookAt(v.x+2.5,1.55,-2);
+    else camera.lookAt(v.x+orbit.target.x,orbit.targetY,v.z+orbit.target.z);
+>>>>>>> origin/main
   }
   // Move from the landing point to the visitor's normal street view.
   if(!state.running && !observed && view==='street' && introTime>=8.5 && introTime<10.5) {
