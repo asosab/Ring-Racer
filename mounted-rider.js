@@ -7,9 +7,11 @@ import { makeRider, dressRider, appearance, colors } from './appearance.js';
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const models = new Map();
-function sourceFor(sex) {
+export function loadRiderSource(sex) {
   if (!models.has(sex)) {
-    models.set(sex, loader.loadAsync('./assets/jinete-' + sex + '.glb').then(g => g.scene)
+    const historical=sex==='mujer'?'jinete-mujer-historica.glb':'jinete-hombre-historico.glb';
+    models.set(sex, loader.loadAsync('./assets/' + historical)
+      .catch(()=>loader.loadAsync('./assets/jinete-' + sex + '.glb')).then(g => g.scene)
       .catch(error => { models.delete(sex); throw error; }));
   }
   return models.get(sex);
@@ -115,7 +117,7 @@ export function makeMountedRider(seat, initial={}) {
   }
   function load() {
     const ticket=++generation;
-    sourceFor(look.sex).then(source=>{
+    loadRiderSource(look.sex).then(source=>{
       if (ticket!==generation) return;
       clearFitted();
       fitted=fitModel(source,seat);

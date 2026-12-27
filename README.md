@@ -36,6 +36,8 @@ El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante
 
 ## Datos y referencias
 
+Las fuentes fotográficas y los modelos procesados con Tripo se describen en [Historia visual](HISTORIA-VISUAL.md).
+
 El catálogo `geografia/centro.json` contiene 457 segmentos viales y seis plazas y parques. La geometría procede de OpenStreetMap y el límite del primer anillo es aproximado. Los edificios, los interiores y el aspecto histórico de las plazas son interpretaciones. El circuito de postas sigue las vías disponibles y pasa cerca de los centros de las plazas. El trazado no incorpora sentidos únicos ni diferencias de altura.
 
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)

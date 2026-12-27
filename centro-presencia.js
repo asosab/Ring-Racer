@@ -1,11 +1,12 @@
 import {mergeRigidParts} from './rigid-parts.js';
 import {colors} from './appearance.js';
+import {makeHistoricalFigure} from './figura-historica.js';
 
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
 // Yaw cero apunta al este (+X), y aumenta hacia el sur (+Z).
-export function createCentroPresencia(T,scene,container,{createMounted, maxDistance=140}={}) {
+export function createCentroPresencia(T,scene,container,{createMounted,figures={}, maxDistance=140}={}) {
   const layer=document.createElement('div');
   layer.className='centro-presencia-labels';
   layer.setAttribute('aria-hidden','true');
@@ -62,8 +63,14 @@ export function createCentroPresencia(T,scene,container,{createMounted, maxDista
     templates.set(key,root);return root;
   }
   let self='',visitors=[];
+  let elapsed=0;
+  function removeEntry(e) {
+    group.remove(e.root);e.label.remove();
+    e.root.traverse(o=>{if(o.userData.figureAccent) {o.geometry.dispose();o.material.dispose();}});
+  }
   function update(data,id) {visitors=Array.isArray(data)?data:[];self=id||'';}
   function render(camera,dt=0) {
+    elapsed+=Math.max(0,Math.min(dt,.1));
     const active=new Set(),blend=1-Math.exp(-Math.max(0,Math.min(dt,.1))*8);
     camera.updateMatrixWorld();
     for(const p of visitors) {
@@ -76,23 +83,26 @@ export function createCentroPresencia(T,scene,container,{createMounted, maxDista
       const signature=JSON.stringify([look.sex,look.color,look.horse,riding]);
       let e=entries.get(p.id);
       if(!e || e.signature!==signature) {
-        if(e) {group.remove(e.root);e.label.remove();}
+        if(e) removeEntry(e);
         const custom=riding && createMounted ? createMounted(p) : null;
-        const visual=custom?.root||custom||template(look,riding).clone(true);
+        const figure=!riding?makeHistoricalFigure(figures[look.sex==='mujer'?'mujer':'hombre'],look):null;
+        const visual=custom?.root||custom||figure?.root||template(look,riding).clone(true);
         const root=new T.Group();root.add(visual);group.add(root);
         root.position.set(p.x,y,p.z);
         const label=document.createElement('span');
         label.style.cssText='position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:#27382ee8;color:#fff2d7;border:1px solid #c5a675;border-radius:1rem;padding:.15rem .5rem;font:600 12px system-ui,sans-serif';
         layer.append(label);
-        e={root,label,signature,height:custom?.height||(riding?2.55:1.92),animate:custom?.update};
+        e={root,label,signature,height:custom?.height||(riding?2.55:1.92),animate:custom?.update,figure};
         entries.set(p.id,e);
       }
       const target=projected.set(p.x,y,p.z);
+      const moving=e.root.position.distanceTo(target)>.04;
       if(e.root.position.distanceTo(target)>30) e.root.position.copy(target);
       else e.root.position.lerp(target,blend);
       const yaw=finite(p.yaw,0);
       e.root.rotation.y+=angleDelta(e.root.rotation.y,-yaw)*blend;
       e.animate?.(dt);
+      e.figure?.update(elapsed*7,moving?1:0);
       e.label.textContent=String(p.name||'Visitante').slice(0,24);
       projected.copy(e.root.position);projected.y+=e.height;projected.project(camera);
       const visible=projected.z>-1 && projected.z<1 && Math.abs(projected.x)<.95 && Math.abs(projected.y)<.95;
@@ -100,7 +110,7 @@ export function createCentroPresencia(T,scene,container,{createMounted, maxDista
       if(visible) {e.label.style.left=(projected.x*.5+.5)*100+'%';e.label.style.top=(-projected.y*.5+.5)*100+'%';}
     }
     for(const [id,e] of entries) if(!active.has(id)) {
-      group.remove(e.root);e.label.remove();entries.delete(id);
+      removeEntry(e);entries.delete(id);
     }
   }
   function dispose() {

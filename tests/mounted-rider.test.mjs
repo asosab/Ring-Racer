@@ -5,11 +5,12 @@ import * as T from 'three';
 import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {fitModel} from '../mounted-rider.js';
+import {makeHistoricalFigure,bakeHistoricalFigure} from '../figura-historica.js';
 import {horseDesigns, makeHorse, poseHorse} from '../horse-models.js';
 
 // Keep the real skeleton and geometry while omitting textures in Node.
-async function loadRig(sex) {
-  const file=await readFile(new URL('../assets/jinete-'+sex+'.glb', import.meta.url));
+async function loadRig(sex,filename='jinete-'+sex+'.glb') {
+  const file=await readFile(new URL('../assets/'+filename, import.meta.url));
   const jsonLength=file.readUInt32LE(12);
   const json=JSON.parse(file.subarray(20,20+jsonLength).toString());
   delete json.images; delete json.textures; delete json.materials; delete json.samplers;
@@ -25,6 +26,29 @@ async function loadRig(sex) {
   const data=Buffer.concat([header,padded,binary]);
   return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     .parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')).scene;
+}
+
+for (const [sex,filename] of [['hombre','jinete-hombre-historico.glb'],['mujer','jinete-mujer-historica.glb']]) {
+  test('pose historical '+sex+' on foot and in the saddle',async()=>{
+    const source=await loadRig(sex,filename);
+    const figure=makeHistoricalFigure(source,{sex,color:'rojo'});
+    assert.ok(figure);
+    figure.update(1,1);
+    figure.root.updateMatrixWorld(true);
+    const bounds=new T.Box3().setFromObject(figure.root);
+    assert.ok(Number.isFinite(bounds.max.y) && bounds.max.y>1.4 && bounds.max.y<2.1);
+    const baked=bakeHistoricalFigure(source,{sex,color:'rojo'});
+    assert.ok(baked);
+    const bakedBounds=new T.Box3().setFromObject(baked);
+    assert.ok(bakedBounds.max.y>1.4 && bakedBounds.max.y<2.1,JSON.stringify(bakedBounds));
+    baked.traverse(o=>{assert.ok(!o.isSkinnedMesh);});
+    const horse=makeHorse(horseDesigns[0]);
+    const rider=fitModel(source,horse.body);
+    assert.ok(rider);
+    rider.animate(1,1);
+    horse.root.updateMatrixWorld(true);
+    assert.ok(findBone(rider.wrapper,'Head').getWorldPosition(new T.Vector3()).toArray().every(Number.isFinite));
+  });
 }
 function findBone(root,name) {
   let found;

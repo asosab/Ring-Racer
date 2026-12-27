@@ -5,13 +5,15 @@ import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 import {createCentroEscenarios,createFacadeLayout} from './centro-escenarios.js';
 import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
-import {makeMountedRider} from './mounted-rider.js';
+import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
+import {makeHistoricalFigure} from './figura-historica.js';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js';
 import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
-import {loadTripo,fitTripo} from './centro-modelos.js';
+import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';
+import {mergeRigidParts} from './rigid-parts.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('world');
@@ -45,28 +47,43 @@ function roadsMesh(roads) {
 }
 
 // Interpretación de la casona y su corredor exterior, junto a la calle Beni.
-function altillo(x,z) {
+function altillo(x,z,source) {
   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=-Math.PI/2;scene.add(root);
+  const fallback=new T.Group();root.add(fallback);
   const mats=new Map();
   function box(color,x,y,z,w,h,d) {
     if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));
     const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats.get(color));
-    m.position.set(x,y,z);root.add(m);return m;
+    m.position.set(x,y,z);fallback.add(m);return m;
   }
   box(0xdac5a1,0,1.75,-.8,17,3.5,5.8);
   box(0xb49a76,0,.37,2.65,17.5,.74,2.4);
   box(0x725039,0,3.3,3.55,17.5,.18,.22);
   for(let a=-8.4;a<=8.4;a+=2.1) {
     box(0x715139,a,1.98,3.55,.17,2.5,.17);
+    box(0x866344,a,3.04,3.55,.34,.20,.34);
+    box(0x866344,a,2.88,3.55,.25,.12,.25);
+    box(0x866344,a,.86,3.55,.26,.20,.26);
     if(a<8)box(0x523729,a+1.05,1.88,2.14,.95,2.1,.10);
+    if(a<8) {
+      box(0x846044,a+1.05,2.97,2.19,1.15,.14,.18);
+      for(const dx of [-.53,.53])box(0x846044,a+1.05+dx,1.88,2.19,.10,2.2,.17);
+      for(const dx of [-.28,0,.28])box(0x725039,a+1.05+dx,1.88,2.20,.035,1.98,.07);
+    }
   }
   box(0x715139,0,1.65,3.55,17,.10,.12);
-  for(let a=-8.3;a<8.3;a+=.4)box(0x715139,a,1.2,3.55,.06,.8,.06);
+  for(let a=-8.3;a<8.3;a+=.4) {
+    box(0x715139,a,1.2,3.55,.06,.8,.06);
+    box(0x866344,a,1.32,3.55,.095,.15,.095);
+  }
   for(const side of [-1,1]) {
     const roof=box(0x9b5137,0,3.9,side*1.85,18,.18,4.1);
     roof.rotation.x=side*.28;
   }
   box(0x84462e,0,4.47,0,18,.18,.24);
+  mergeRigidParts(fallback);
+  const model=source && fitBuilding(source,{width:17.5,depth:7.6,height:4.55});
+  if(model) {root.add(model);fallback.visible=false;}
 }
 function sortijaMarker() {
   const group=new T.Group();scene.add(group);
@@ -115,18 +132,21 @@ async function loadWorld() {
 }
 async function loadModels() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models={};
-  for(const [key,path] of Object.entries({facade:'./assets/fachada-crucena-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
+  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-historico-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
+  if(models.facade) models.facade=orientFacade(models.facade);
   return models;
 }
 async function start() {
-  const [data,models]=await Promise.all([loadWorld(),loadModels()]);
+  const [data,models,figureSources]=await Promise.all([loadWorld(),loadModels(),
+    Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null)))]);
+  const figures={hombre:figureSources[0],mujer:figureSources[1]};
   const roads=data.roads.map(r=>({...r,width:roadWidth(r.kind)}));
   const nav=createNavigation(roads,data.landmarks);
   const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace]});
   const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models});
-  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z);sortijaMarker();
+  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo);sortijaMarker();
   const profile=createPlayerProfile();
   const actor=new T.Group();scene.add(actor);
   let horse,rider,animator,tripoHorse=null,horseId='';
@@ -150,30 +170,37 @@ async function start() {
     }
   }
   buildHorse();
-  const galleryFigures=[];
-  loadTripo('publico-cruceno').then(g=>{
-    for(const z of [2,7,12]) {
-      const figure=fitTripo(g,{height:1.7});
-      figure.root.position.set(-2.5,.84,z);figure.root.rotation.y=-Math.PI/2;
-      scene.add(figure.root);galleryFigures.push(figure);
-    }
-  }).catch(()=>{});
-  const walker=new T.Group();scene.add(walker);
+  for(const [i,z] of [2,7,12].entries()) {
+    const sex=i===1?'hombre':'mujer';
+    const figure=makeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
+    if(!figure) continue;
+    figure.root.position.set(-2.5,.84,z);figure.root.rotation.y=Math.PI;
+    scene.add(figure.root);
+  }
+  const walker=new T.Group(),walkerFallback=new T.Group();scene.add(walker);walker.add(walkerFallback);
   const clothes=new T.MeshLambertMaterial({color:0x52745a});
   const body=new T.Mesh(new T.CapsuleGeometry(.20,.65,4,8),clothes);
-  body.position.y=1.0;walker.add(body);
+  body.position.y=1.0;walkerFallback.add(body);
   const head=new T.Mesh(new T.SphereGeometry(.16,8,6),new T.MeshLambertMaterial({color:0xb97e55}));
-  head.position.y=1.55;walker.add(head);
+  head.position.y=1.55;walkerFallback.add(head);
   for(const s of [-1,1]) {
     const leg=new T.Mesh(new T.CylinderGeometry(.07,.07,.65,6),new T.MeshLambertMaterial({color:0x51483b}));
-    leg.position.set(0,.35,s*.10);walker.add(leg);
+    leg.position.set(0,.35,s*.10);walkerFallback.add(leg);
   }
   const hair=new T.Mesh(new T.SphereGeometry(.155,8,6),new T.MeshLambertMaterial({color:0x493328}));
-  hair.position.set(-.06,1.55,0);walker.add(hair);
+  hair.position.set(-.06,1.55,0);walkerFallback.add(hair);
   const braid=new T.Mesh(new T.CapsuleGeometry(.055,.20,4,6),hair.material);
-  braid.position.set(-.16,1.41,0);walker.add(braid);
+  braid.position.set(-.16,1.41,0);walkerFallback.add(braid);
+  let walkingFigure=null;
   function updateWalker() {
     const look=profile.value.appearance;
+    if(walkingFigure) {
+      walkingFigure.root.removeFromParent();
+      walkingFigure.root.traverse(o=>{if(o.isMesh && o.userData.figureAccent) {o.geometry.dispose();o.material.dispose();}});
+    }
+    walkingFigure=makeHistoricalFigure(figures[look.sex],look);
+    if(walkingFigure) walker.add(walkingFigure.root);
+    walkerFallback.visible=!walkingFigure;
     clothes.color.setHex(({verde:0x37765b,azul:0x315e87,rojo:0x963e38,ocre:0xb27a35,crema:0xe6d5af})[look.color]||0x37765b);
     braid.visible=look.sex==='mujer';
   }
@@ -185,7 +212,11 @@ async function start() {
   places.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;select.append(o);});
   let x=-8,z=0,yaw=0,mounted=true,dest=null,balcony=false,remoteVisitors=[],relayRace=null,relayId='',watched=null,connected=false;
   const cameraControls=createCentroCamera(camera,canvas,{yaw:0,targetHeight:1.45,distance:5});
-  const presence=createCentroPresencia(T,scene,canvas.parentElement);
+  const presence=createCentroPresencia(T,scene,canvas.parentElement,{figures,createMounted:p=>{
+    const horse=makeHorse(horseDesigns.find(d=>d.id===p.appearance?.horse)||horseDesigns[0],{lite:true});
+    const rider=makeMountedRider(horse.body,p.appearance),motion=horseAnimator(horse);
+    return {root:horse.root,height:2.7,update(dt) {const phase=motion.update(dt,.6);rider.animate(phase,.6);}};
+  }});
   const fields={name:$('profile-name'),sex:$('profile-sex'),color:$('profile-color'),horse:$('profile-horse')};
   fields.name.value=profile.value.name;
   for(const k of ['sex','color','horse'])fields[k].value=profile.value.appearance[k];
@@ -329,6 +360,7 @@ async function start() {
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
     const moving=!!(team || keys.has('forward') || keys.has('back'));
+    walkingFigure?.update(now*.007,!mounted&&moving?1:0);
     const phase=animator.update(dt,mounted&&moving?1:.05);rider.animate(phase,mounted&&moving?1:0);
     tripoHorse?.update(dt,moving?1.8:0);
     cameraControls.update({x:displayX,y,z:displayZ});
@@ -358,7 +390,7 @@ async function start() {
     }
     renderer.render(scene,camera);requestAnimationFrame(frame);
   }
-  $('notice').textContent=Object.keys(models).length===2?'Fachadas y kiosco de Tripo cargados.':'Se muestran los modelos disponibles y la escenografía de respaldo.';
+  $('notice').textContent=Object.keys(models).length===3?'Casonas y kiosco de Tripo cargados.':'Se muestran los modelos disponibles y la escenografía de respaldo.';
   requestAnimationFrame(frame);
 }
 start().catch(e=>{$('street').textContent='No se pudo abrir el centro';$('notice').textContent=e.message;});

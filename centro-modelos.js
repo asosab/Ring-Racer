@@ -23,3 +23,27 @@ export function fitTripo(gltf,{length,height,yaw=Math.PI/2}={}) {
   action?.play();
   return {root,update(dt,energy=1){if(mixer){mixer.timeScale=energy; mixer.update(dt);}}};
 }
+
+// Las fachadas de estos modelos de Tripo miran hacia +X.
+export function orientFacade(source) {
+  const root=new T.Group();
+  root.rotation.y=-Math.PI/2;
+  root.add(source.clone(true));
+  const oriented=new T.Group();
+  oriented.add(root);
+  return oriented;
+}
+
+export function fitBuilding(source,{width,depth,height}) {
+  const oriented=orientFacade(source);
+  oriented.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(oriented);
+  if(bounds.isEmpty()) return null;
+  const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+  if(!size.x || !size.y || !size.z) return null;
+  const fitted=new T.Group();
+  fitted.scale.set(width/size.x,height/size.y,depth/size.z);
+  fitted.position.set(-center.x*fitted.scale.x,-bounds.min.y*fitted.scale.y,-center.z*fitted.scale.z);
+  fitted.add(oriented);
+  return fitted;
+}

@@ -5,7 +5,9 @@ import { createCityIntro } from './city-intro.js';
 import { createRaceClient } from './race-client.js?v=shared-2';
 import { createRaceControls } from './race-controls.js';
 import { createPlayerProfile } from './player-profile.js?v=shared-2';
-import { makeMountedRider } from './mounted-rider.js';
+import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
+import {loadTripo,fitBuilding} from './centro-modelos.js';
+import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
 import { createSocialUI } from './social-ui.js?v=shared-3';
@@ -127,8 +129,11 @@ function roof(p, width, depth, height, color) {
   }
   box(p, 0x83432f, 0, height + depth * slope / 2 + .09, 0, width + .9, .17, .23);
 }
+const historicHouses=[];
 function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
   const p = group(scene); p.position.set(x, 0, z);
+  p.userData.dynamicScene=true;
+  historicHouses.push({fallback:p,width,depth:depth+(altillo?1.7:.9),height:height+depth*.15});
   if (facing < 0) p.rotation.y = Math.PI;
   box(p, color, 0, height / 2, 0, width, height, depth);
   const front = depth / 2;
@@ -159,11 +164,13 @@ function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
     for (let xx = -width / 2; xx < width / 2; xx += .32)
       box(p, wood, xx, .63, front + veranda - .1, .07, .8, .07);
   }
+  mergeRigidParts(p);
   return p;
 }
 // Casa Arenales: the raised street gallery sits under the continuous tiled roof.
 function altilloBeni() {
   const p=group(scene); p.position.set(0,0,-8.55);
+  p.userData.dynamicScene=true;
   box(p,plaster,0,1.92,-1.05,17,2.55,4.9);
   box(p,0xb9a38a,0,.39,2.45,17,.76,2.1);
   box(p,0xc5ae8c,0,.78,2.45,17,.10,2.1);
@@ -185,9 +192,10 @@ function altilloBeni() {
     box(p,0xbba58a,-8.85,.10+i*.095,2.55,.55,.20+i*.19,1.35);
   }
   roof(p,17,7.1,3.18,tile);
+  mergeRigidParts(p);
   return p;
 }
-altilloBeni();
+const altilloFallback=altilloBeni();
 house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
 house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
 house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
@@ -195,6 +203,19 @@ house(30, -8.7, 13, 4.4, 3.4, 0xd8b895);
 house(-24, 20, 15, 4, 3.5, 0xd4b288, false, -1);
 house(0, 21, 17, 4, 3.5, 0xe3c9a3, false, -1);
 house(23, 20, 16, 4, 3.5, 0xc9a77d, false, -1);
+function replaceBuilding(fallback,source,dimensions) {
+  const model=fitBuilding(source,dimensions);
+  if(!model) return;
+  const placement=group(scene);
+  placement.position.copy(fallback.position);placement.quaternion.copy(fallback.quaternion);
+  placement.add(model);fallback.visible=false;
+}
+loadTripo('altillo-historico-tripo').then(g=>{
+  replaceBuilding(altilloFallback,g.scene,{width:17,depth:7.6,height:4.55});
+}).catch(()=>{});
+loadTripo('casa-crucena-tripo').then(g=>{
+  for(const house of historicHouses) replaceBuilding(house.fallback,g.scene,house);
+}).catch(()=>{});
 function tree(x, z, scale = 1) {
   const p = group(scene); p.position.set(x, 0, z); p.scale.setScalar(scale);
   rod(p, wood, [0, 0, 0], [0, 2.8, 0], .18, .12);
@@ -208,6 +229,7 @@ function tree(x, z, scale = 1) {
 const people = [];
 function person(x, z, index, elevation = .16) {
   const p = group(scene); p.userData.dynamicScene=true; p.position.set(x, elevation, z);
+  p.userData.figureSex=index%3===0?'mujer':'hombre';
   const cloth = [0xd3c2a0,0x64716b,0xa95840,0x8e8267,0xe7d6b3][index % 5];
   const skin = [0xb97e55,0x9f6849,0xd19b72][index % 3];
   const skirt = index % 3 === 0;
@@ -248,6 +270,20 @@ mesh(scene,new T.CylinderGeometry(.17,.09,.22,14),0xe4ad48,5.65,1.87,-5.9);
 for(const x of [5.45,5.85]) mesh(scene,new T.TorusGeometry(.08,.018,7,14),0xc89340,x,1.89,-5.9);
 const prizeWinner=person(4.1,-5.85,12,.84);
 prizeWinner.visible=false;
+Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null))).then(sources=>{
+  const templates={};
+  for(const [i,sex] of ['hombre','mujer'].entries()) {
+    templates[sex]=bakeHistoricalFigure(sources[i],{sex,color:sex==='mujer'?'rojo':'crema'});
+  }
+  for(const person of people) {
+    const template=templates[person.userData.figureSex];
+    if(!template) continue;
+    person.clear();
+    const figure=template.clone(true);
+    figure.rotation.y=-Math.PI/2;
+    person.add(figure);
+  }
+}).catch(()=>{});
 function marketStall(x) {
   const p=group(scene); p.position.set(x,.15,-4.8);
   box(p, wood, 0,.75,0, 1.8,.12,.7);
