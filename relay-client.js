@@ -1,7 +1,8 @@
+import {gameApiUrl} from './game-api.js';
 export function createRelayClient(onUpdate,onConnection) {
   let race=null,player='',watch=null,busy=false,stopped=false,lastAction=0,lastKey='',version=0;
   const post=async(path,data)=>{
-    const r=await fetch('./api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const r=await fetch(gameApiUrl(path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
     if(!r.ok)throw new Error('No se pudo conectar con la carrera');
     return r.json();
   };
@@ -12,12 +13,12 @@ export function createRelayClient(onUpdate,onConnection) {
     try {
       let nextRace=race,nextWatch=null;
       if(nextRace) {
-        const r=await fetch('./api/race?id='+encodeURIComponent(nextRace.id));
+        const r=await fetch(gameApiUrl('race?id='+encodeURIComponent(nextRace.id)));
         if(!r.ok)throw new Error('La carrera ya no está disponible');
         nextRace=await r.json();
       }
       if(!nextRace || ['waiting','queued'].includes(nextRace.phase)) {
-        const r=await fetch('./api/current');
+        const r=await fetch(gameApiUrl('current'));
         if(!r.ok || !r.headers.get('content-type')?.includes('json'))throw new Error('Sin servidor compartido');
         nextWatch=(await r.json()).race;
       }

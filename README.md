@@ -30,9 +30,9 @@ Desde esta carpeta
 python server.py
 ~~~
 
-Abrí `http://localhost:8000`. Para el servicio compartido, todos deben entrar al mismo servidor. GitHub Pages permite el paseo local y la sortija contra bots. Las postas compartidas, la presencia y el chat necesitan el servidor Python. Los perfiles se guardan en el navegador y el acceso por código de correo sigue pendiente.
+Abrí `http://localhost:8000`. Para el servicio compartido, todos deben entrar al mismo servidor. GitHub Pages carga los datos compartidos desde https://api.statetty.com/api/ring-racer/. Las carreras, la presencia y el chat dependen de esa conexión. Si el servidor no responde, la sortija local sigue disponible contra bots. Los perfiles se guardan en el navegador y el acceso por código de correo sigue pendiente.
 
-El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante `RING_RACER_MONGO_URI`, selecciona la base independiente `ring-racer`. Al iniciar registra el catálogo geográfico y guarda carreras, mensajes y perfiles en esa base. El adaptador para la integración temporal de NodeLab está en `deploy/nodelab-route.js`.
+El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante `RING_RACER_MONGO_URI`, selecciona la base independiente `ring-racer`. Al iniciar registra el catálogo geográfico y guarda carreras, mensajes y perfiles en esa base. La integración de NodeLab sirve la API compartida en `/api/ring-racer/api/`.
 
 ## Datos y referencias
 

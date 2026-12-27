@@ -1,3 +1,4 @@
+import {gameApiUrl} from './game-api.js';
 import {appearance} from './appearance.js';
 
 export function createPlayerProfile() {
@@ -11,12 +12,12 @@ export function createPlayerProfile() {
     try {localStorage.setItem(key,JSON.stringify(value));localStorage.setItem(key+'-id',id);} catch {}
   }
   async function publish() {
-    try {await fetch('./api/profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...value})});} catch {}
+    try {await fetch(gameApiUrl('profile'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...value})});} catch {}
   }
   remember();
   const ready=(async()=>{
     try {
-      const response=await fetch('./api/profile?id='+encodeURIComponent(id));
+      const response=await fetch(gameApiUrl('profile?id='+encodeURIComponent(id)));
       if(!response.ok || !response.headers.get('content-type')?.includes('json'))return;
       const remote=(await response.json()).profile;
       if(remote && !stored.name && !changed) {value={name:remote.name,appearance:appearance(remote.appearance)};remember();}

@@ -1,3 +1,4 @@
+import {gameApiUrl} from './game-api.js';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
@@ -106,7 +107,7 @@ function ribbonMap(data,nav) {
 async function loadWorld() {
   let data;
   try {
-    const r=await fetch('./api/world');
+    const r=await fetch(gameApiUrl('world'));
     if(r.ok && r.headers.get('content-type')?.includes('json'))data=await r.json();
   } catch {}
   if(!data) {const r=await fetch('./geografia/centro.json');if(!r.ok)throw new Error('No se pudo cargar la geografía');data=await r.json();}

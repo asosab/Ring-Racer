@@ -1,3 +1,4 @@
+import {gameApiUrl} from './game-api.js';
 const RINGS = [16];
 const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
 const START_Z = [-2.7,-1.35,0,1.35,2.7];
@@ -6,9 +7,9 @@ export function createRaceClient(onUpdate) {
   let remote = false, race = null, me = '', interval = 0, policy = null, last = 0;
   const ready = Promise.all([
     fetch('./assets/bot-policy.json').then(r=>r.json()).then(p=>{policy=p;}),
-    fetch('./api/status').then(r=>r.ok ? r.json() : null).then(s=>{remote=s?.mode==='shared';}).catch(()=>{})
+    fetch(gameApiUrl('status')).then(r=>r.ok ? r.json() : null).then(s=>{remote=s?.mode==='shared';}).catch(()=>{})
   ]);
-  const post = (path, data) => fetch('./api/'+path, {
+  const post = (path, data) => fetch(gameApiUrl(path), {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
   }).then(r=>{if(!r.ok) throw new Error('No se pudo conectar con la carrera'); return r.json();});
   const localPlayer = (name, bot=false, appearance={sex:'hombre',color:'verde'}) => ({id:String(Math.random()),name,bot,appearance,x:-26,score:0,hits:0,
@@ -76,7 +77,7 @@ export function createRaceClient(onUpdate) {
   async function poll() {
     if(!race) return;
     if(remote) {
-      const r=await fetch('./api/race?id='+encodeURIComponent(race.id));
+      const r=await fetch(gameApiUrl('race?id='+encodeURIComponent(race.id)));
       if(!r.ok) throw new Error('La carrera ya no está disponible');
       race=await r.json(); onUpdate(race,me);
     } else tickLocal();
@@ -103,7 +104,7 @@ export function createRaceClient(onUpdate) {
       await ready;
       if(!remote)throw new Error('La carrera compartida no está disponible');
       clearInterval(interval);
-      const response=await fetch('./api/race?id='+encodeURIComponent(id));
+      const response=await fetch(gameApiUrl('race?id='+encodeURIComponent(id)));
       if(!response.ok)throw new Error('La carrera ya no está disponible');
       const found=await response.json();
       if(found.mode!=='sortija' || !found.players.some(p=>p.id===player))throw new Error('No se encontró la anotación');
@@ -132,7 +133,7 @@ export function createRaceClient(onUpdate) {
     async current() {
       await ready;
       if(!remote) return null;
-      try {const r=await fetch('./api/current');return (await r.json()).race;} catch {return null;}
+      try {const r=await fetch(gameApiUrl('current'));return (await r.json()).race;} catch {return null;}
     },
     get shared(){return remote;}
   };
