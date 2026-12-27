@@ -1,3 +1,5 @@
+import {loadWalkingSource} from './walking-models.js';
+import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import * as T from 'three';
 import {colors} from './appearance.js';
 import {mergeRigidParts} from './rigid-parts.js';
@@ -35,10 +37,12 @@ function figure(look) {
 export function createVisitors(scene,container) {
   const people=new Map(), labels=new Map(), projected=new T.Vector3();
   const layer=document.createElement('div'); layer.className='visitor-labels'; layer.setAttribute('aria-hidden','true'); container.append(layer);
-  let visitors=[], self='';
+  let visitors=[], self='',elapsed=0;
+  const sources={};
+  for(const sex of ['hombre','mujer']) loadWalkingSource(sex).then(source=>{sources[sex]=source;}).catch(()=>{});
   function removeFigure(mesh) {
     scene.remove(mesh);
-    mesh.traverse(o=>{if(o.isMesh && o.geometry!==sphere && o.geometry!==cylinder) o.geometry.dispose();});
+    mesh.traverse(o=>{if(o.userData.figureAccent){o.geometry.dispose();o.material.dispose();} else if(o.isMesh && !mesh.userData.walking && o.geometry!==sphere && o.geometry!==cylinder) o.geometry.dispose();});
   }
   function update(data,id) {visitors=data;self=id;}
   function label(key,name,x,y,z,camera,isSelf=false) {
@@ -51,6 +55,7 @@ export function createVisitors(scene,container) {
     if(visible) {node.style.left=(projected.x*.5+.5)*100+'%';node.style.top=(-projected.y*.5+.5)*100+'%';}
   }
   function render(camera,local,racing,racers,ownId,ownX,ownLane,lanes,dt) {
+    elapsed+=Math.max(0,Math.min(dt,.1));
     const active=new Set(), labelKeys=new Set();
     const list=visitors.filter(p=>p.id!==self).flatMap(p=>{
       if(p.area!=='centro')return [p];
@@ -64,16 +69,23 @@ export function createVisitors(scene,container) {
     for(const p of list) {
       if(p.riding || racingIds.has(p.race_player)) continue;
       active.add(p.id);
-      const look=JSON.stringify(p.appearance || {});
+      const source=sources[p.appearance?.sex==='mujer'?'mujer':'hombre'];
+      const look=JSON.stringify([p.appearance || {},!!source]);
       let entry=people.get(p.id);
       if(!entry || entry.look!==look) {
         if(entry) removeFigure(entry.mesh);
-        const mesh=figure(p.appearance);scene.add(mesh); entry={mesh,look};people.set(p.id,entry);
+        const walker=makeHistoricalFigure(source,p.appearance);
+        const mesh=walker?.root||figure(p.appearance);mesh.userData.walking=!!walker;
+        scene.add(mesh); entry={mesh,look,walker,lastX:p.x,lastZ:p.z,activeUntil:0};people.set(p.id,entry);
         mesh.position.set(p.x,p.area==='balcony'?.84:.12,p.z);
       }
       const y=p.area==='balcony'?.84:.12, t=p.id===(self || 'local')?1:1-Math.exp(-dt*7);
       entry.mesh.position.lerp(new T.Vector3(p.x,y,p.z),t);
-      entry.mesh.rotation.y=Math.PI/2;
+      const dx=p.x-entry.lastX,dz=p.z-entry.lastZ;
+      if(Math.hypot(dx,dz)>.001) {entry.activeUntil=elapsed+.18;entry.mesh.rotation.y=entry.walker?-Math.atan2(dz,dx):Math.PI/2;}
+      else if(!entry.walker) entry.mesh.rotation.y=Math.PI/2;
+      entry.lastX=p.x;entry.lastZ=p.z;
+      entry.walker?.update(elapsed*7,elapsed<entry.activeUntil?1:0);
       labelKeys.add('v'+p.id); label('v'+p.id,p.name,entry.mesh.position.x,y+1.98,entry.mesh.position.z,camera,p.id===self);
     }
     for(const [id,entry] of people) if(!active.has(id)) {removeFigure(entry.mesh);people.delete(id);}
