@@ -1,3 +1,4 @@
+import {movementDirection,movementKeys} from './street-movement.js';
 import {sharedGameUrl} from './game-api.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 
@@ -53,7 +54,7 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
     e.preventDefault(); const input=$('chat-text'), text=input.value.trim(); if(!text) return;
     try {await room.send(text); input.value='';} catch(error) {$('chat-feedback').textContent=error.message;}
   });
-  const codes=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'];
+  const codes=movementKeys;
   document.addEventListener('keydown',e=>{
     if(isRacing() || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !codes.includes(e.code)) return;
     e.preventDefault();keys.add(e.code);
@@ -74,10 +75,8 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
   }
   function updateMovement(dt) {
     if(isRacing()) {keys.clear();return;}
-    const has=(...codes)=>codes.some(c=>keys.has(c));
-    const dx=Number(has('ArrowRight','KeyD'))-Number(has('ArrowLeft','KeyA'));
-    const dz=Number(has('ArrowDown','KeyS'))-Number(has('ArrowUp','KeyW'));
-    const length=Math.hypot(dx,dz)||1, step=Math.min(dt,.05)*3/length;
+    const {x:dx,z:dz}=movementDirection(keys);
+    const step=Math.min(dt,.05)*3;
     visitor.x=Math.max(visitor.area==='balcony'?-5:-30,Math.min(visitor.area==='balcony'?5:30,visitor.x+dx*step));
     if(visitor.area==='street') visitor.z=Math.max(-4.5,Math.min(4.5,visitor.z+dz*step));
   }

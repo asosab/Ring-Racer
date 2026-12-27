@@ -1,3 +1,4 @@
+import {streetCamera} from './street-movement.js';
 import { appearance } from './appearance.js';
 import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
@@ -11,7 +12,7 @@ import {loadSharedCharacter} from './tripo-assets.js';
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js?v=shared-3';
+import { createSocialUI } from './social-ui.js?v=movement-1';
 import { createVisitors } from './visitors.js';
 
 const $ = id => document.getElementById(id);
@@ -810,8 +811,8 @@ function frame(now) {
     camera.lookAt(focus,1.5,0);
   } else {
     const v=social.visitor;
-    camera.position.set(v.x-4.2,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+3.7);
-    camera.lookAt(v.x+2.5,1.55,v.area==='balcony'?-2:v.z-1.1);
+    camera.position.set(v.x+streetCamera.positionX,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+streetCamera.positionZ);
+    camera.lookAt(v.x+streetCamera.targetX,1.55,v.area==='balcony'?-2:v.z+streetCamera.targetZ);
   }
   // Move from the landing point to the visitor's normal street view.
   if(!state.running && !observed && view==='street' && introTime>=8.5 && introTime<10.5) {
