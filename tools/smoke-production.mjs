@@ -30,7 +30,12 @@ try {
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo compartido',name);
   }
+  const motion=await (await get(pages,'race-motion.js')).text();
+  assert.ok(motion.includes('class RaceMotion'),'Falta la interpolación de carrera');
+  const client=await (await get(pages,'race-client.js')).text();
+  assert.ok(client.includes('race.winner'),'Falta la regla de sortija única');
   const status=await (await get(api,'api/status')).json();
+  assert.equal(status.race_revision,'motion-1','NodeLab aún no ejecuta la revisión de carrera');
   assert.equal(status.mode,'shared');
   const world=await (await get(api,'api/world')).json();
   assert.ok(world.roads.length>=400 && world.landmarks.length>0);

@@ -281,7 +281,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, sqlite3.Error):
                 return self.reply({"error": "No se pudo cargar el perfil"}, 503)
         if path.path == "/api/status":
-            return self.reply({"mode": "shared"})
+            return self.reply({"mode": "shared", "race_revision": "motion-1"})
         if path.path == "/api/world":
             return self.reply(WORLD)
         if path.path == "/api/world/places":
