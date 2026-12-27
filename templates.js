@@ -38,7 +38,8 @@ async function show() {
   save.disabled=true;status.textContent='Cargando modelo…';
   try {
     if(!cache.has(name)) cache.set(name,sharedCharacters[name]
-      ?loadSharedCharacter(name):loader.loadAsync(name==='mujer'?'./assets/jinete-mujer-historica.glb':'./assets/jinete-hombre-historico.glb'));
+      ?loadSharedCharacter(name):loader.loadAsync(name==='mujer'?'./assets/mamanuela-camba-rig.glb':
+        name==='mujer-anterior'?'./assets/jinete-mujer-historica.glb':'./assets/jinete-hombre-historico.glb'));
     const gltf=await cache.get(name);
     if(token!==request)return;
     draw(gltf.scene);save.disabled=false;status.textContent='Modelo Tripo · Pose de referencia';

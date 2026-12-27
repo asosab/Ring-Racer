@@ -11,7 +11,7 @@ const models = new Map();
 export function loadRiderSource(sex) {
   if (!models.has(sex)) {
     const historical=sex==='mujer'?'jinete-mujer-historica.glb':'jinete-hombre-historico.glb';
-    const source=sex==='hombre'?loadSharedCharacter('jinete-camba'):loader.loadAsync('./assets/' + historical);
+    const source=sex==='hombre'?loadSharedCharacter('jinete-camba'):loader.loadAsync('./assets/mamanuela-camba-rig.glb');
     models.set(sex, source
       .catch(()=>loader.loadAsync('./assets/' + historical))
       .catch(()=>loader.loadAsync('./assets/jinete-' + sex + '.glb')).then(g => g.scene)

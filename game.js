@@ -257,7 +257,7 @@ for (let i = 0; i < 40; i++) {
   const x = -35 + i * 1.8;
   if (i % 7 !== 0) {
     const spectator=person(x, -4.65 - random() * .55, i);
-    const guest=({9:'mamanuela',12:'jinete-camba',18:'papa-noel',25:'percy'})[i];
+    const guest=({9:'mamanuela',12:'jinete-camba',18:'papa-noel'})[i];
     if(guest) spectator.userData.sharedCharacter=guest;
   }
 }
