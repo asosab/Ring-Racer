@@ -836,15 +836,10 @@ function frame(now) {
     camera.lookAt(focus,1.5,0);
   } else {
     const v=social.visitor;
-<<<<<<< HEAD
-    camera.position.set(v.x+streetCamera.positionX,v.area==='balcony'?3.25+ALTILLO_RISE:2.9,v.area==='balcony'?-5.4:v.z+streetCamera.positionZ);
-    camera.lookAt(v.x+streetCamera.targetX,1.55,v.area==='balcony'?-2:v.z+streetCamera.targetZ);
-=======
     const orbit=streetView(v.area==='balcony'?0:lookYaw,v.area==='balcony'?0:lookPitch);
-    camera.position.set(v.x+orbit.position.x,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+orbit.position.z);
+    camera.position.set(v.x+orbit.position.x,v.area==='balcony'?3.25+ALTILLO_RISE:2.9,v.area==='balcony'?-5.4:v.z+orbit.position.z);
     if(v.area==='balcony') camera.lookAt(v.x+2.5,1.55,-2);
     else camera.lookAt(v.x+orbit.target.x,orbit.targetY,v.z+orbit.target.z);
->>>>>>> origin/main
   }
   // Move from the landing point to the visitor's normal street view.
   if(!state.running && !observed && view==='street' && introTime>=8.5 && introTime<10.5) {
