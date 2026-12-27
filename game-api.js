@@ -1,5 +1,6 @@
 // GitHub Pages serves the scene; NodeLab hosts the shared game.
-const sharedBase = 'https://api.statetty.com/api/ring-racer/api/';
+export const sharedGameUrl = 'https://api.statetty.com/api/ring-racer/';
+const sharedBase = sharedGameUrl + 'api/';
 
 export function gameApiUrl(path, hostname = globalThis.location?.hostname || '') {
   const base = hostname === 'asosab.github.io' ? sharedBase : './api/';

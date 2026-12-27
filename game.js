@@ -8,7 +8,7 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider } from './mounted-rider.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js?v=shared-2';
+import { createSocialUI } from './social-ui.js?v=shared-3';
 import { createVisitors } from './visitors.js';
 
 const $ = id => document.getElementById(id);
