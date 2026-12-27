@@ -13,15 +13,8 @@ try {
     console.log('OK página',page||'inicio');
   }
   const landing=await (await get(pages,'')).text();
-  assert.ok(landing.includes('galeria-altillo') && landing.includes('altillo-balcon-frente.webp'),'Falta la galería del Altillo');
-  for(const name of ['altillo-balcon-frente','altillo-balcon-lateral','altillo-balcon-acceso','altillo-referencia-1','altillo-referencia-2']) {
-    const data=new Uint8Array(await (await get(pages,'assets/'+name+'.webp')).arrayBuffer());
-    assert.equal(String.fromCharCode(...data.slice(0,4)),'RIFF',name);
-    assert.equal(String.fromCharCode(...data.slice(8,12)),'WEBP',name);
-    console.log('OK imagen',name);
-  }
-  for(const file of ['altillo-galeria.js','altillo-galeria.css']) {
-    assert.ok((await (await get(pages,file)).text()).length>0,file);
+  for(const marker of ['galeria-altillo','altillo-galeria.js','altillo-galeria.css','gallery-viewer']) {
+    assert.ok(!landing.includes(marker),'La galería debe estar sólo en la landing del evento: '+marker);
   }
   const scene=await (await get(pages,'centro.js')).text();
   assert.ok(scene.includes('altillo-beni-rectangular-tripo'),'La fachada actualizada aún no está publicada');

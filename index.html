@@ -8,13 +8,13 @@
   <link rel="stylesheet" href="./style.css?v=race-1">
   <link rel="stylesheet" href="./social.css?v=1">
   <link rel="stylesheet" href="./experience.css?v=mouse-1">
-  <link rel="stylesheet" href="./altillo-galeria.css?v=1">
+
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
   <header class="header">
     <a class="brand" href="./" aria-label="Ring Racer, inicio"><span class="brand-icon">R<span>R</span></span><span>RING RACER<small>Santa Cruz de la Sierra</small></span></a>
-    <nav><a href="./centro.html">Explorar el centro</a><a href="./plantillas.html">Plantillas</a><a href="#galeria-altillo">Galería</a><button id="history-button">Historia</button><button id="map-button">Mapa del centro</button><button id="rules-button">Cómo jugar</button></nav>
+    <nav><a href="./centro.html">Explorar el centro</a><a href="./plantillas.html">Plantillas</a><button id="history-button">Historia</button><button id="map-button">Mapa del centro</button><button id="rules-button">Cómo jugar</button></nav>
   </header>
   <main>
     <section class="heading"><div><p class="eyebrow"><span></span> CIRCUITO 01 · CENTRO HISTÓRICO</p><h1>La sortija del Altillo</h1></div><div class="edition">EDICIÓN CRUCEÑA <b>✳</b></div></section>
@@ -49,23 +49,7 @@
         <button id="bump-left" class="secondary" disabled>Izquierda <kbd>A</kbd></button><button id="bump-right" class="secondary" disabled>Derecha <kbd>D</kbd></button>
         <button id="sound-toggle" class="secondary" aria-pressed="false">Sonido apagado</button></div>
     </section>
-    <section class="altillo-gallery" id="galeria-altillo" aria-labelledby="gallery-title">
-      <div class="gallery-heading"><div><p class="eyebrow">PATRIMONIO · SANTA CRUZ</p><h2 id="gallery-title">Galería del Altillo Beni</h2></div></div>
-      <p class="gallery-intro">Explorá la versión elevada del juego y las fotografías de fachada que guiaron su recreación en Tripo.</p>
-      <div class="gallery-grid">
-        <figure><a href="./assets/altillo-balcon-frente.webp"><img src="./assets/altillo-balcon-frente.webp" alt="Vista frontal del balcón del Altillo con barandas" loading="lazy"></a><figcaption><strong>Balcón frontal</strong><span>Recreación 3D</span></figcaption></figure>
-        <figure><a href="./assets/altillo-balcon-lateral.webp"><img src="./assets/altillo-balcon-lateral.webp" alt="Vista lateral del Altillo y su escalera conectada al balcón" loading="lazy"></a><figcaption><strong>Vista lateral</strong><span>Recreación 3D</span></figcaption></figure>
-        <figure><a href="./assets/altillo-balcon-acceso.webp"><img src="./assets/altillo-balcon-acceso.webp" alt="Detalle de la escalera que sube desde la calle al balcón" loading="lazy"></a><figcaption><strong>Acceso al balcón</strong><span>Recreación 3D</span></figcaption></figure>
-        <figure><a href="./assets/altillo-referencia-1.webp"><img src="./assets/altillo-referencia-1.webp" alt="Fotografía de referencia del corredor y techo de tejas del Altillo" loading="lazy"></a><figcaption><strong>Fachada de referencia</strong><span>Fotografía aportada</span></figcaption></figure>
-        <figure><a href="./assets/altillo-referencia-2.webp"><img src="./assets/altillo-referencia-2.webp" alt="Fotografía oblicua de referencia de los horcones y la baranda del Altillo" loading="lazy"></a><figcaption><strong>Corredor de referencia</strong><span>Fotografía aportada</span></figcaption></figure>
-      </div>
-    </section>
-    <dialog id="gallery-viewer" class="gallery-viewer" aria-labelledby="gallery-caption">
-      <button type="button" class="gallery-close" aria-label="Cerrar galería">×</button>
-      <img id="gallery-image" alt="">
-      <div class="gallery-viewer-controls"><button type="button" id="gallery-prev" aria-label="Imagen anterior">←</button><p id="gallery-caption" aria-live="polite"></p><button type="button" id="gallery-next" aria-label="Imagen siguiente">→</button></div>
-    </dialog>
-    <footer><span>Ring Racer · Recreación cultural</span><span><a href="./demostracion.html">Demostración del galope</a></span><span><a href="./estudio-caballos.html">Estudio de caballos</a></span><span><a href="./assets/anillos/CREDITOS.md">Créditos de fotografías</a></span><span>Geografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · Escena interpretativa</span></footer>
+<footer><span>Ring Racer · Recreación cultural</span><span><a href="./demostracion.html">Demostración del galope</a></span><span><a href="./estudio-caballos.html">Estudio de caballos</a></span><span><a href="./assets/anillos/CREDITOS.md">Créditos de fotografías</a></span><span>Geografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · Escena interpretativa</span></footer>
   </main>
   <dialog id="history"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">LA CALLE BENI</p><h2>La casa de las Arenales</h2><p>Elvira y Candelaria Arenales figuran en una crónica de El Deber entre las herederas que vivían en la casona en 1916. Sus nombres aparecen aquí como homenaje. La escena y su participación como espectadoras son una recreación.</p><p>La casa perteneció a descendientes de Juan Antonio Álvarez de Arenales, prócer de la independencia. El corredor exterior se levantó para observar el juego de la sortija, según la Subalcaldía del Distrito 11. Hoy funciona como Museo de la Ciudad Altillo Beni.</p><p>La escena recrea el corredor elevado y el techo de tejas. Un relevamiento de la Casa Arenales de 1974 aparece en <em>Textos Urbanos</em>, página 81. No se ha confirmado una foto de la casona de 1916.</p><div class="map-links"><a href="https://es.scribd.com/document/1010059092/Colegio-de-Arquitectos-Santa-Cruz-textos-Urbanos-2025-Baja" target="_blank" rel="noreferrer">Relevamiento de 1974 ↗</a><a href="https://distritomunicipal11.gmsantacruz.gob.bo/museo-de-la-ciudad-altillo-beni" target="_blank" rel="noreferrer">Fuente municipal ↗</a><a href="https://eldeber.com.bo/santa-cruz/como-para-poner-la-piel-de-gallina-actividad-paranormal-en-el-centro-historico-cruceno_507492/" target="_blank" rel="noreferrer">Crónica de El Deber ↗</a></div></dialog>
   <dialog id="results"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">CLASIFICACIÓN</p><h2>Resultado de la carrera</h2><div id="ranking"></div><button id="again" class="primary">Volver al circuito</button></dialog>
@@ -79,7 +63,7 @@
 </ol><p class="note">Los controles y los turnos son adaptaciones del juego.</p></dialog>
 <dialog id="map"><button class="close" aria-label="Cerrar">×</button><p class="eyebrow">REFERENCIAS GEOGRÁFICAS</p><h2>El centro de Santa Cruz</h2><div id="map-graphic"></div><p class="note">Calles, edificios y parques proceden de OpenStreetMap. El trazo dorado señala la calle Beni. El circuito es una recreación histórica interpretativa.</p><div class="map-links"><a href="https://www.openstreetmap.org/way/1323027463" target="_blank" rel="noreferrer">Ver Altillo en OSM ↗</a><a href="https://www.google.com/maps/search/?api=1&query=Museo+Altillo+Beni+Santa+Cruz+Bolivia" target="_blank" rel="noreferrer">Ver en Google Maps ↗</a></div></dialog>
   <script type="module" src="./game.js?v=balcon-3"></script>
-  <script type="module" src="./altillo-galeria.js?v=1"></script>
+
 </body>
 </html>
 
