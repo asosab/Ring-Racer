@@ -1,5 +1,5 @@
 import {movementDirection,movementKeys} from './street-movement.js';
-import {altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-2';
+import {altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
 import {sharedGameUrl} from './game-api.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 

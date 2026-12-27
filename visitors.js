@@ -3,7 +3,7 @@ import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import * as T from 'three';
 import {colors} from './appearance.js';
 import {mergeRigidParts} from './rigid-parts.js';
-import {ALTILLO_FLOOR} from './altillo-historico.js?v=balcon-2';
+import {ALTILLO_FLOOR} from './altillo-historico.js?v=balcon-3';
 
 const sphere=new T.SphereGeometry(1,8,6), cylinder=new T.CylinderGeometry(1,1,1,8);
 const materials=new Map();

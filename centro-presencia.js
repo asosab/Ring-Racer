@@ -1,7 +1,7 @@
 import {mergeRigidParts} from './rigid-parts.js';
 import {colors} from './appearance.js';
 import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
-import {ALTILLO_FLOOR} from './altillo-historico.js?v=balcon-2';
+import {ALTILLO_FLOOR} from './altillo-historico.js?v=balcon-3';
 
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));

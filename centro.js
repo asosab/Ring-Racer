@@ -1,4 +1,4 @@
-import {createAltilloFacade} from './altillo-facade.js';
+import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {loadWalkingSource} from './walking-models.js';
 import {gameApiUrl} from './game-api.js?v=shared-2';
 import * as T from 'three';
@@ -10,7 +10,7 @@ import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
 import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-2';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js?v=tripo-walk-1';

@@ -65,10 +65,10 @@ export function createAltilloBase() {
   box(stone,0,.10,-2.3,17.5,.20,7.7);
   box(stone,(DECK+END)/2,ALTILLO_FLOOR-.10,(ALTILLO_BACK+ALTILLO_FRONT)/2,
     END-DECK,.20,ALTILLO_FRONT-ALTILLO_BACK);
-  for(let x=DECK+.15;x<END;x+=2.1) {
-    box(wood,x,(ALTILLO_FLOOR-.2)/2,ALTILLO_FRONT-.18,.16,ALTILLO_FLOOR-.2,.16);
-    box(wood,x,ALTILLO_FLOOR-.29,ALTILLO_FRONT-.18,.27,.18,.27);
-  }
+  // El muro bajo queda dentro del solar, bajo el borde del balcón.
+  box(plaster,(DECK+END)/2,(ALTILLO_FLOOR-.2)/2,ALTILLO_FRONT-.19,
+    END-DECK,ALTILLO_FLOOR-.2,.30);
+  box(stone,(DECK+END)/2,.12,ALTILLO_FRONT-.19,END-DECK,.24,.36);
   for(let i=0;i<COUNT;i++) {
     const a=i===0?START:LANDING+(i-1)*RUN,b=i===0?LANDING:LANDING+i*RUN,h=(i+1)*RISE;
     box(plaster,(a+b)/2,(h-.045)/2,(ALTILLO_BACK+ALTILLO_FRONT)/2,b-a,h-.045,ALTILLO_FRONT-ALTILLO_BACK);
@@ -93,9 +93,16 @@ export function createAltilloBase() {
   // El alero protege el balcón. Los horcones quedan sobre el borde del corredor.
   const roof=box(tile,(START+END)/2,5.72,2.62,END-START+.5,.16,2.55);
   roof.rotation.x=.24;
-  for(let u=START-.15;u<END+.2;u+=.26) {
-    const ridge=box(tile,u,5.81,2.62,.055,.07,2.55);
-    ridge.rotation.x=.24;
+  const clay=[0x99543a,0xa65b3e,0x88472f,0x9e5035].map(color=>
+    new T.MeshStandardMaterial({color,roughness:.93}));
+  const barrel=new T.CylinderGeometry(.125,.14,.46,8,1,true,Math.PI/2,Math.PI);
+  for(let i=0,u=START-.15;u<END+.2;u+=.245,i++) {
+    for(let j=0;j<6;j++) {
+      const v=1.53+j*.425;
+      const y=5.72-(v-2.62)*Math.tan(.24)+.075;
+      const piece=new T.Mesh(barrel,clay[(i*7+j*3+Math.floor(i/4))%clay.length]);
+      piece.position.set(u,y,v);piece.rotation.x=Math.PI/2+.24;root.add(piece);
+    }
   }
   for(let u=DECK+.12;u<=END;u+=2.1) box(wood,u,4.02,front,.15,2.9,.15);
   box(wood,(START+END)/2,5.37,front,END-START,.16,.18);

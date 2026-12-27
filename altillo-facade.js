@@ -43,7 +43,7 @@ export function createAltilloFacade(T, source) {
     throw new Error('El modelo del Altillo no tiene dimensiones válidas.');
   const fit=new T.Group();
   fit.scale.set(17.8/size.x,4.45/size.y,7.7/size.z);
-  const cut=.14;
+  const cut=.25;
   const copy=oriented.children[0];
   copy.traverse(o=>{if(o.isMesh) o.geometry=clipFront(o.geometry,cut,T);});
   fit.position.set(-center.x*fit.scale.x,-bounds.min.y*fit.scale.y,1.45-cut*fit.scale.z);

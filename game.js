@@ -1,4 +1,4 @@
-import {createAltilloFacade} from './altillo-facade.js';
+import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {streetView} from './street-movement.js';
 import {createMouseLook} from './mouse-look.js';
 import { appearance } from './appearance.js';
@@ -11,12 +11,12 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-2';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-3';
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js?v=balcon-2';
-import { createVisitors } from './visitors.js?v=balcon-2';
+import { createSocialUI } from './social-ui.js?v=balcon-3';
+import { createVisitors } from './visitors.js?v=balcon-3';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
