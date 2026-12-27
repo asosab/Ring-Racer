@@ -1,5 +1,6 @@
 """Serve Ring Racer and coordinate shared races on one game server."""
 import json
+from collections import deque
 import math
 import os
 import random
@@ -68,7 +69,7 @@ def player(name, bot=False, appearance=None):
             "elapsed": 0.0, "finished": False, "offsets": {}, "aims": {},
             "hit_time": None, "slow_until": 0, "bump_at": -10, "lane": 0,
             "scare_until": 0, "scare_factor": 1, "z": 0.0, "steer": 0.0,
-            "throttle": 1.0}
+            "throttle": 1.0, "history": deque(maxlen=20), "struck": set(), "control_seq": -1}
 
 def enqueue(name, appearance=None, mode="sortija"):
     if mode not in ("sortija", "postas"):
@@ -82,21 +83,47 @@ def enqueue(name, appearance=None, mode="sortija"):
     QUEUE[-1]["players"].append(p)
     return p, QUEUE[-1]
 
-def strike(p, aim, ring_index=None, aim_side=0):
-    if p["finished"]:
+def strike(p, aim, ring_index=None, aim_side=0, race=None, position=None):
+    if (race and race.get("winner")) or (p["finished"] and position is None):
         return
-    options = [(abs(x - (p["x"] + 2.2)), i) for i, x in enumerate(RINGS)
-               if i not in p["attempts"] and (ring_index is None or i == ring_index)]
+    x, z, elapsed = position or (p["x"], p["z"], p["elapsed"])
+    used = p["struck"] if position is not None else p["attempts"]
+    options = [(abs(ring - (x + 2.2)), i) for i, ring in enumerate(RINGS)
+               if i not in used and (ring_index is None or ring_index == i)]
     if not options:
         return
     distance, index = min(options)
     if distance > 1.45:
         return
+    p["struck"].add(index)
     p["attempts"].add(index)
-    error = abs(aim - 2.42)
-    if error <= .25 and distance <= .65 and abs(p["z"] + aim_side) <= .30:
+    if distance <= .65 and abs(aim - 2.42) <= .25 and abs(z + aim_side) <= .30:
         p["hits"] += 1
-        p["hit_time"] = p["elapsed"]
+        p["hit_time"] = elapsed
+        if race is not None:
+            race["winner"] = p["id"]
+
+
+def position_at(race, p, seen, now):
+    """Interpolate only within the recent server history."""
+    try:
+        seen = float(seen)
+        if not math.isfinite(seen):
+            return None
+        at = max(now - .35, min(now, race["started"] + seen))
+    except (TypeError, ValueError, KeyError):
+        return None
+    history = p["history"]
+    if not history:
+        return None
+    a = history[0]
+    for b in history:
+        if b[0] >= at:
+            t = max(0, min(1, (at - a[0]) / max(.0001, b[0] - a[0])))
+            return tuple(a[i] + (b[i] - a[i]) * t for i in (1, 2, 3))
+        a = b
+    return a[1:]
+
 
 def bump(race, p, direction, now):
     if direction not in (-1, 1) or p["finished"] or now - p["bump_at"] < 1.5:
@@ -131,6 +158,7 @@ def tick():
         race["phase"] = "running"
         race["last"] = now
         race["started"] = now
+        race["winner"] = None
         race["next_scare"] = now + random.uniform(1.5, 2.8)
         race["effects"] = []
         if race.get("mode") == "postas":
@@ -144,6 +172,7 @@ def tick():
         for i, p in enumerate(race["players"]):
             p["lane"] = i
             p["z"] = START_Z[i]
+            p["history"].append((now, p["x"], p["z"], p["elapsed"]))
         RACES[race["id"]] = race
         ACTIVE = race
     for race in list(RACES.values()):
@@ -171,10 +200,11 @@ def tick():
             step = min(dt, max(0, (15 - p["x"]) / speed))
             p["elapsed"] += step
             p["x"] += step * speed
+            p["history"].append((now, p["x"], p["z"], p["elapsed"]))
             if p["bot"]:
                 for i, x in enumerate(RINGS):
                     if i not in p["attempts"] and x - (p["x"] + 2.2) <= p["offsets"][i]:
-                        strike(p, p["aims"][i], i)
+                        strike(p, p["aims"][i], i, race=race)
             for i, x in enumerate(RINGS):
                 if p["x"] + 2.2 > x + 1.45:
                     p["attempts"].add(i)
@@ -211,7 +241,7 @@ def public(race):
                 "players": [{k: p[k] for k in ("id", "name", "appearance")} for p in race["players"]],
                 "relay": race["relay"].snapshot() if "relay" in race else None}
     return {"id": race["id"], "phase": race["phase"],
-            "mode": "sortija",
+            "mode": "sortija", "winner": race.get("winner"),
             "effect_time": max(0, (race.get("ended", time.monotonic()) - race["started"])) if "started" in race else 0,
             "effects": race.get("effects", []),
             "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
@@ -334,22 +364,29 @@ class Handler(SimpleHTTPRequestHandler):
                     except (TypeError, ValueError):
                         return self.reply({"error": "Control inválido"}, 400)
                     return self.reply({"ok": True})
-                p["sprint"] = bool(data.get("sprint", False))
+                seq = data.get("seq")
+                apply_controls = not isinstance(seq, int) or seq > p["control_seq"]
+                if apply_controls and isinstance(seq, int):
+                    p["control_seq"] = seq
+                if apply_controls:
+                    p["sprint"] = bool(data.get("sprint", False))
                 def bounded(value, low, high, default):
                     try:
                         value = float(value)
                         return max(low, min(high, value)) if math.isfinite(value) else default
                     except (TypeError, ValueError):
                         return default
-                p["steer"] = bounded(data.get("steer", 0), -1, 1, 0)
-                p["throttle"] = bounded(data.get("throttle", 1), 0, 1, 1)
+                if apply_controls:
+                    p["steer"] = bounded(data.get("steer", 0), -1, 1, 0)
+                    p["throttle"] = bounded(data.get("throttle", 1), 0, 1, 1)
                 if data.get("bump") in (-1, 1):
                     bump(race, p, data["bump"], time.monotonic())
                 if data.get("strike"):
                     try:
                         aim = float(data.get("aim", 2.42))
                         strike(p, bounded(aim, 1.9, 2.85, 2.42),
-                               aim_side=bounded(data.get("aimSide", 0), -1.25, 1.25, 0))
+                               aim_side=bounded(data.get("aimSide", 0), -1.25, 1.25, 0),
+                               race=race, position=position_at(race, p, data.get("seen"), time.monotonic()))
                     except (TypeError, ValueError):
                         pass
                 return self.reply({"ok": True})

@@ -1,3 +1,4 @@
+import {RaceMotion} from './race-motion.js?v=motion-1';
 import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {streetView} from './street-movement.js';
 import {createMouseLook} from './mouse-look.js';
@@ -5,7 +6,7 @@ import { appearance } from './appearance.js';
 import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js?v=sentinel-1';
-import { createRaceClient } from './race-client.js?v=shared-2';
+import { createRaceClient } from './race-client.js?v=motion-1';
 import { createRaceControls } from './race-controls.js';
 import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
@@ -28,7 +29,7 @@ try {
   $('start').disabled = true;
   throw new Error('No se pudo iniciar la escena 3D');
 }
-let renderScale=Math.min(devicePixelRatio || 1,1.25);
+let renderScale=Math.min(devicePixelRatio || 1,1);
 renderer.setPixelRatio(renderScale);
 const maxRenderScale=renderScale;
 let qualitySince=0, sampleCount=0, sampleMs=0, lastIncrease=0;
@@ -41,10 +42,10 @@ if(perfLabel) {
 function updateRenderQuality(now,frameMs) {
   if(!qualitySince) qualitySince=now;
   if(frameMs>0 && frameMs<200) {sampleCount++;sampleMs+=frameMs;}
-  if(now-qualitySince<2500) return;
+  if(now-qualitySince<1500) return;
   const average=sampleMs/Math.max(1,sampleCount);
-  if(sampleCount>10 && average>25 && renderScale>.75) {
-    renderScale=Math.max(.75,renderScale-.15);
+  if(sampleCount>10 && average>24 && renderScale>.65) {
+    renderScale=Math.max(.65,renderScale-.1);
     renderer.setPixelRatio(renderScale); lastIncrease=now;
   } else if(sampleCount>10 && average<18 && renderScale<maxRenderScale && now-lastIncrease>8000) {
     renderScale=Math.min(maxRenderScale,renderScale+.1);
@@ -507,9 +508,12 @@ $('rider-sex').addEventListener('change',updateAppearance);
 $('rider-color').addEventListener('change',updateAppearance);
 $('rider-horse').addEventListener('change',updateAppearance);
 const lance = group(horse);
+lance.name="race-lance";
 lance.position.set(.36,1.85,.28);
 rod(lance, 0x8c613a, [-.3,0,0],[1.85,0,0],.025,.018);
 oval(lance, 0xd1a458, 1.85,0,0,.045,.045,.045);
+const carriedRing=mesh(lance,new T.TorusGeometry(.23,.045,6,18),0xeab64e,1.7,0,0);
+carriedRing.name="carried-ring";carriedRing.rotation.y=Math.PI/2;carriedRing.visible=false;
 const reticle = document.createElement('div');
 reticle.className = 'reticle';
 canvas.parentElement.append(reticle);
@@ -521,6 +525,7 @@ const state = { running: false, finished: false, x: -6, score: 0, hits: 0, elaps
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let snapshot = null, ownId = '', sprint = false, view = 'street', lastSync = 0;
 const rivals = new Map();
+const motion=new RaceMotion();
 const client = createRaceClient(onRace);
 const controls = createRaceControls({surface:canvas, keyboardTarget:document, onStrike:thrust});
 let buttonSprint=false, lastControlSend=0, lastControlKey='';
@@ -533,17 +538,18 @@ const mouseLook=createMouseLook(canvas,{
   onMove:(dx,dy)=>{lookYaw=(lookYaw+dx*.0025)%(Math.PI*2);lookPitch=Math.max(-.9,Math.min(.9,lookPitch-dy*.0025));},
   onChange:locked=>{$('mouse-hint').textContent=locked?'Ratón activo · Esc para liberar':'Clic en la escena para mirar con el ratón · WASD para moverse';}
 });
-function onRace(race, id) {
+function onRace(race, id, meta={}) {
   if (race.phase === 'error') {
     state.running=false; state.phase='idle'; $('message').textContent=race.error;
     $('start').disabled=false; $('start').textContent='Anotarme'; return;
   }
   snapshot=race; ownId=id; lastSync=performance.now();
+  motion.push(race,lastSync,meta.oneWay||0);
   const me=race.players.find(p=>p.id===id);
   state.phase=race.phase; state.running=race.phase==='running';
   controls.setActive(state.running);
   state.finished=race.phase==='finished';
-  $('thrust').disabled=!state.running;
+  $('thrust').disabled=!state.running || !!race.winner;
   $('sprint-button').disabled=!state.running;
   $('bump-left').disabled=!state.running;
   $('bump-right').disabled=!state.running;
@@ -561,7 +567,9 @@ function onRace(race, id) {
     state.lane=me.z ?? lanes[race.players.indexOf(me)] ?? 0;
     $('start').disabled=true; $('start').textContent='En carrera';
     $('control-title').textContent='Ensartá la sortija';
-    $('message').textContent='Desplazá el caballo con la izquierda y apuntá con la derecha';
+    const winner=race.players.find(p=>p.id===race.winner);
+    $('message').textContent=winner ? 'Sortija ensartada por '+winner.name :
+      'Desplazá el caballo con la izquierda y apuntá con la derecha';
   } else if (state.finished && me && !$('results').open) {
     state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
     showResults(race);
@@ -595,7 +603,7 @@ function updateHud() {
 }
 let thrustUntil = 0;
 function thrust(input=controls.read()) {
-  if (!state.running) return;
+  if (!state.running || snapshot?.winner) return;
   thrustUntil = performance.now() + 260;
   client.action(input.aim,input.sprint||buttonSprint,true,0,input);
 }
@@ -606,7 +614,7 @@ $('start').onclick = async () => {
   catch(e){$('message').textContent=e.message; $('start').disabled=false;}
 };
 async function resetStreet() {
-  await client.leave(); snapshot=null; ownId=''; sprint=false; buttonSprint=false;
+  await client.leave(); motion.reset(); snapshot=null; ownId=''; sprint=false; buttonSprint=false;
   controls.setActive(false); lastControlKey='';
   Object.assign(state,{phase:'idle',running:false,finished:false,x:-6,score:0,hits:0,elapsed:0,lane:0,aim:2.42});
   $('start').disabled=false; $('start').textContent='Anotarme'; $('rider-name').disabled=false;
@@ -716,7 +724,7 @@ function actor(key,look={}) {
     previous.removeFromParent();
     const mounted=makeMountedRider(variant.body,look);
     const mixer=horseAnimator(bindHorse(variant.root));
-    rivals.set(key,{copy,mixer,mounted,mount:newMount});
+    rivals.set(key,{copy,mixer,mounted,mount:newMount,ring:copy.getObjectByName("carried-ring")});
   }
   return rivals.get(key);
 }
@@ -784,8 +792,9 @@ function frame(now) {
       }
     }
   }
-  const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)*(.65+.35*input.throttle)) : state.x;
-  const ownZ=clamp(state.lane+input.steer*2.5*elapsedSync,-3.2,3.2);
+  const own=state.running ? motion.ownPosition(ownId,now,dt,{...input,sprint},state) : null;
+  const ownX=own?.x ?? state.x;
+  const ownZ=own?.z ?? state.lane;
   const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
   const effectsRace=state.running ? snapshot : observed;
   if(effectsRace) {
@@ -814,7 +823,9 @@ function frame(now) {
     if(!observed && p.id===ownId) return;
     const a=actor(p.id,p.appearance); visibleKeys.add(p.id);
     if(a.look!==JSON.stringify(p.appearance)) {a.mounted.setAppearance(p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
-    a.copy.visible=true; a.copy.position.set(p.x,0,p.z??lanes[i]??0);
+    const position=state.running ? motion.sample(p.id,now) : null;
+    a.copy.visible=true; a.copy.position.set(position?.x??p.x,0,position?.z??p.z??lanes[i]??0);
+    if(a.ring) a.ring.visible=(observed||snapshot)?.winner===p.id;
     a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : p.scared ? Math.sin(clock*13)*.065 : 0;
     animateMount(a.mount,a.mixer,a.mounted,dt,1);
   });
@@ -827,7 +838,8 @@ function frame(now) {
     }
   }
   rivals.forEach((a,key)=>{if(!visibleKeys.has(key))a.copy.visible=false;});
-  finishRing.visible=!(racers.length && racers.some(p=>p.hits));
+  finishRing.visible=!(effectsRace?.winner || (racers.length && racers.some(p=>p.hits)));
+  carriedRing.visible=snapshot?.winner===ownId && !!ownId;
   if (!paused) animateMount(mount,horseMixer,rider,dt*(moving?1:.25),moving?1:.06);
   const thrusting = performance.now() < thrustUntil;
   const angle = Math.atan2(state.aim - 1.85, 1.85);

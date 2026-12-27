@@ -5,6 +5,21 @@ const START_Z = [-2.7,-1.35,0,1.35,2.7];
 
 export function createRaceClient(onUpdate) {
   let remote = false, race = null, me = '', interval = 0, policy = null, last = 0;
+  let received=0, oneWay=0, sequence=Date.now()*1000, pendingMove=null, sendingMove=false;
+  function publish(r,latency=0) {
+    received=performance.now();oneWay=latency;
+    onUpdate(r,me,{oneWay});
+  }
+  async function sendMoves() {
+    if(sendingMove) return;
+    sendingMove=true;
+    try {
+      while(pendingMove) {
+        const data=pendingMove;pendingMove=null;
+        try {await post('action',data);} catch {}
+      }
+    } finally {sendingMove=false;}
+  }
   const ready = Promise.all([
     fetch('./assets/bot-policy.json').then(r=>r.json()).then(p=>{policy=p;}),
     fetch(gameApiUrl('status')).then(r=>r.ok ? r.json() : null).then(s=>{remote=s?.mode==='shared';}).catch(()=>{})
@@ -16,12 +31,13 @@ export function createRaceClient(onUpdate) {
     elapsed:0,finished:false,attempts:[],sprint:false,offsets:[],aims:[],hit_time:null,lane:0,slow_until:0,bump_at:-10,
     scare_until:0,scare_factor:1,z:0,steer:0,throttle:1});
   function strike(p, aim, index, aimSide=0) {
+    if(race.winner) return;
     const candidates=RINGS.map((x,i)=>[Math.abs(x-p.x-2.2),i])
       .filter(([d,i])=>!p.attempts.includes(i) && (index===undefined || index===i)).sort((a,b)=>a[0]-b[0]);
     if(!candidates.length || candidates[0][0]>1.45) return;
     const [distance,i]=candidates[0]; p.attempts.push(i);
     const error=Math.abs(aim-2.42);
-    if(error<=.25 && distance<=.65 && Math.abs(p.z+aimSide)<=.30){p.hits++;p.hit_time=p.elapsed;}
+    if(error<=.25 && distance<=.65 && Math.abs(p.z+aimSide)<=.30){p.hits++;p.hit_time=p.elapsed;race.winner=p.id;}
   }
   const noise = () => Math.sqrt(-2*Math.log(Math.max(Math.random(),1e-8)))*Math.cos(2*Math.PI*Math.random());
   function tickLocal() {
@@ -72,29 +88,30 @@ export function createRaceClient(onUpdate) {
       }
       if(race.players.every(p=>p.finished)) race.phase='finished';
     }
-    onUpdate(race,me);
+    publish(race);
   }
   async function poll() {
     if(!race) return;
     if(remote) {
+      const started=performance.now();
       const r=await fetch(gameApiUrl('race?id='+encodeURIComponent(race.id)));
       if(!r.ok) throw new Error('La carrera ya no está disponible');
-      race=await r.json(); onUpdate(race,me);
+      race=await r.json(); publish(race,Math.min(150,(performance.now()-started)/2));
     } else tickLocal();
   }
   function beginPolling() {
-    last=performance.now();onUpdate(race,me);
+    last=performance.now();publish(race);
     let busy=false;
     interval=setInterval(async()=>{
       if(busy)return; busy=true;
       try {await poll(); if(race?.phase==='finished')clearInterval(interval);}
       catch(e){clearInterval(interval);onUpdate({phase:'error',error:e.message},me);}
       finally{busy=false;}
-    },remote?150:30);
+    },remote?100:30);
   }
   return {
     async join(name, appearance) {
-      await ready; clearInterval(interval);
+      await ready; clearInterval(interval); pendingMove=null;
       if(remote) {const s=await post('join',{name,appearance}); race=s.race; me=s.player;}
       else {const p=localPlayer(name||'Jinete',false,appearance); me=p.id; race={id:'local',phase:'waiting',countdown:5,
         deadline:performance.now()+10000,players:[p]};}
@@ -113,7 +130,12 @@ export function createRaceClient(onUpdate) {
     async action(aim,sprint,strikeNow=false,direction=0,controls={}) {
       if(!race || race.phase!=='running') return;
       const {steer=0,throttle=1,aimSide=0}=controls;
-      if(remote) {try {await post('action',{race:race.id,player:me,aim,sprint,strike:strikeNow,bump:direction,steer,throttle,aimSide});} catch {}}
+      if(remote) {
+        const seen=(race.effect_time||0)+(performance.now()-received+oneWay)/1000;
+        const data={race:race.id,player:me,aim,sprint,strike:strikeNow,bump:direction,steer,throttle,aimSide,seen,seq:++sequence};
+        if(strikeNow || direction) {try {await post('action',data);} catch {}}
+        else {pendingMove=data;void sendMoves();}
+      }
       else {
         const p=race.players.find(p=>p.id===me);p.sprint=sprint;p.steer=clamp(steer,-1,1);p.throttle=clamp(throttle,0,1);
         if(strikeNow)strike(p,aim,undefined,aimSide);
@@ -126,7 +148,7 @@ export function createRaceClient(onUpdate) {
       }
     },
     async leave() {
-      clearInterval(interval);
+      clearInterval(interval); pendingMove=null;
       if(remote && ['waiting','queued'].includes(race?.phase)) {try {await post('leave',{race:race.id,player:me});} catch {}}
       race=null;me='';
     },
