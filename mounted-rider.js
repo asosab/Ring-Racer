@@ -74,9 +74,12 @@ export function fitModel(source, seat) {
     aimBone(elbow,hand,target(.43,1.83,sign*.17));
   }
   const spine=bone(model,'Spine');
-  if (!spine) return null;
+  if (!spine) {wrapper.removeFromParent(); return null;}
   const base=spine.quaternion.clone();
-  const axis=v(0,0,1).applyQuaternion(spine.getWorldQuaternion(new T.Quaternion()).invert());
+  // El eje del giro pertenece a la montura, incluso cuando mira en otra dirección.
+  const axis=v(0,0,1)
+    .applyQuaternion(seat.getWorldQuaternion(new T.Quaternion()))
+    .applyQuaternion(spine.getWorldQuaternion(new T.Quaternion()).invert());
   const motion=new T.Quaternion();
   return {wrapper, animate(phase,energy) {
     motion.setFromAxisAngle(axis, -.10 + Math.sin(phase*2-.5)*.055*energy);
@@ -88,6 +91,16 @@ export function makeMountedRider(seat, initial={}) {
   const fallback=makeRider();
   seat.add(fallback);
   let look=appearance(initial), fitted=null, generation=0;
+  function clearFitted() {
+    if(!fitted)return;
+    fitted.wrapper.removeFromParent();
+    fitted.accent?.traverse(o=>{
+      if(o.isMesh) {o.geometry.dispose();o.material.dispose();}
+    });
+    fitted.accent?.removeFromParent();
+    fitted=null;
+    fallback.visible=true;
+  }
   function setAppearance(choice) {
     const next=appearance(choice);
     const changed=next.sex!==look.sex;
@@ -98,18 +111,13 @@ export function makeMountedRider(seat, initial={}) {
         if (o.userData.riderAccent) o.material.color.setHex(colors[look.color]);
       });
     }
-    if (changed) load();
+    if (changed) {clearFitted();load();}
   }
   function load() {
     const ticket=++generation;
     sourceFor(look.sex).then(source=>{
       if (ticket!==generation) return;
-      if (fitted) {
-        fitted.wrapper.removeFromParent();
-        fitted.accent?.removeFromParent();
-        fitted=null;
-        fallback.visible=true;
-      }
+      clearFitted();
       fitted=fitModel(source,seat);
       if (!fitted) return;
       const sash=new T.Mesh(new T.TorusGeometry(.19,.022,8,24),

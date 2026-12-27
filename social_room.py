@@ -49,10 +49,12 @@ class SocialRoom:
         key = str(data.get('id', ''))[:80]
         if not key:
             raise ValueError('Falta el visitante')
-        area = 'balcony' if data.get('area') == 'balcony' else 'street'
+        area = data.get('area') if data.get('area') in ('balcony', 'centro') else 'street'
         look = data.get('appearance') if isinstance(data.get('appearance'), dict) else {}
-        x = self._coordinate(data.get('x'), -6, -30 if area == 'street' else -5, 30 if area == 'street' else 5)
-        z = -5.85 if area == 'balcony' else self._coordinate(data.get('z'), -3.9, -4.5, 4.5)
+        x = self._coordinate(data.get('x'), -6, -1400 if area == 'centro' else -30 if area == 'street' else -5,
+                             1400 if area == 'centro' else 30 if area == 'street' else 5)
+        z = (-5.85 if area == 'balcony' else self._coordinate(data.get('z'), 0, -1400, 1400) if area == 'centro'
+             else self._coordinate(data.get('z'), -3.9, -4.5, 4.5))
         if key not in self.visitors and data.get('spawn') and area == 'street':
             slots = [-6, -3.5, -8.5, -1, 1.5, -11, 4, -13.5, 6.5, -16]
             x = next((slot for slot in slots if all(p['area'] != 'street' or abs(p['x'] - slot) > 1.6
@@ -61,8 +63,12 @@ class SocialRoom:
         self.visitors[key] = {
             'id': key, 'name': str(data.get('name', '')).strip()[:24] or 'Visitante',
             'area': area, 'x': x, 'z': z,
+            'y': self._coordinate(data.get('y'), 0, 0, 4) if area == 'centro' else 0,
+            'yaw': self._coordinate(data.get('yaw'), 0, -100000, 100000) if area == 'centro' else 0,
             'appearance': {'sex': 'mujer' if look.get('sex') == 'mujer' else 'hombre',
-                           'color': look.get('color') if look.get('color') in ('verde','azul','rojo','ocre','crema') else 'verde'},
+                           'color': look.get('color') if look.get('color') in ('verde','azul','rojo','ocre','crema') else 'verde',
+                           'horse': look.get('horse') if look.get('horse') in ('castano','bayo','morcillo','alazan') else 'castano'},
+            'mounted': bool(data.get('mounted')) if area == 'centro' else False,
             'riding': bool(data.get('riding')), 'race_player': str(data.get('race_player', ''))[:80],
             'seen': self.clock(),
         }

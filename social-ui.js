@@ -1,15 +1,15 @@
 import {createSocialRoom} from './social-client.js';
 
-export function createSocialUI({isRacing,getAppearance,getRacePlayer,onVisitors}) {
+export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onVisitors}) {
   const $=id=>document.getElementById(id);
   const visitor={x:-6,z:-3.9,area:'street'};
   const keys=new Set();
   const nameField=$('social-name'), riderName=$('rider-name');
-  let name='Visitante '+Math.floor(1000+Math.random()*9000);
-  try {name=sessionStorage.getItem('ring-visitor-name') || name;} catch {}
+  let name=profile?.value.name || 'Visitante';
   nameField.value=name; riderName.value=name;
   function rename(value) {
     name=value.trim().slice(0,24) || 'Visitante';
+    profile?.update({name});
     try {sessionStorage.setItem('ring-visitor-name',name);} catch {}
   }
   nameField.addEventListener('input',()=>{rename(nameField.value);if(!riderName.disabled) riderName.value=name;});

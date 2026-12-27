@@ -1,5 +1,6 @@
 """Serve Ring Racer and coordinate shared races on one game server."""
 import json
+import math
 import os
 import random
 import sqlite3
@@ -11,9 +12,13 @@ from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from race_store import save_race
 from social_room import SocialRoom
+from geografia.almacen import load_catalog, ensure_catalog
+from player_profiles import read_profile, save_profile, normalize
+from relay_room import RelayRoom
 
 ROOT = Path(__file__).resolve().parent
 POLICY = json.loads((ROOT / "assets/bot-policy.json").read_text(encoding="utf-8"))
+WORLD = load_catalog()
 RINGS = [16]
 LOCK = threading.Lock()
 SOCIAL = SocialRoom()
@@ -21,6 +26,8 @@ RACES = {}
 QUEUE = []
 ACTIVE = None
 MAX_RIDERS = 5
+START_Z = (-2.7, -1.35, 0, 1.35, 2.7)
+TRACK_EDGE = 3.2
 PENDING_RESULTS = {}
 NEXT_SAVE = 0
 
@@ -54,19 +61,20 @@ def identifier():
     return uuid.uuid4().hex
 
 def player(name, bot=False, appearance=None):
-    look = appearance if isinstance(appearance, dict) else {}
-    look = {"sex": "mujer" if look.get("sex") == "mujer" else "hombre",
-            "color": look.get("color") if look.get("color") in ("verde", "azul", "rojo", "ocre", "crema") else "verde"}
+    look = normalize({"name": name, "appearance": appearance})["appearance"]
     return {"id": identifier(), "name": name, "bot": bot, "x": -26.0,
             "appearance": look,
             "score": 0, "hits": 0, "attempts": set(), "sprint": False,
             "elapsed": 0.0, "finished": False, "offsets": {}, "aims": {},
             "hit_time": None, "slow_until": 0, "bump_at": -10, "lane": 0,
-            "scare_until": 0, "scare_factor": 1}
+            "scare_until": 0, "scare_factor": 1, "z": 0.0, "steer": 0.0,
+            "throttle": 1.0}
 
-def enqueue(name, appearance=None):
-    if not QUEUE or len(QUEUE[-1]["players"]) >= MAX_RIDERS:
-        QUEUE.append({"id": identifier(), "phase": "queued", "players": [], "deadline": None})
+def enqueue(name, appearance=None, mode="sortija"):
+    if mode not in ("sortija", "postas"):
+        raise ValueError("Modo de carrera desconocido")
+    if not QUEUE or len(QUEUE[-1]["players"]) >= MAX_RIDERS or QUEUE[-1].get("mode", "sortija") != mode:
+        QUEUE.append({"id": identifier(), "phase": "queued", "players": [], "deadline": None, "mode": mode})
         if not ACTIVE and len(QUEUE) == 1:
             QUEUE[0]["phase"] = "waiting"
             QUEUE[0]["deadline"] = time.monotonic() + 10
@@ -74,7 +82,7 @@ def enqueue(name, appearance=None):
     QUEUE[-1]["players"].append(p)
     return p, QUEUE[-1]
 
-def strike(p, aim, ring_index=None):
+def strike(p, aim, ring_index=None, aim_side=0):
     if p["finished"]:
         return
     options = [(abs(x - (p["x"] + 2.2)), i) for i, x in enumerate(RINGS)
@@ -86,7 +94,7 @@ def strike(p, aim, ring_index=None):
         return
     p["attempts"].add(index)
     error = abs(aim - 2.42)
-    if error <= .25 and distance <= .65:
+    if error <= .25 and distance <= .65 and abs(p["z"] + aim_side) <= .30:
         p["hits"] += 1
         p["hit_time"] = p["elapsed"]
 
@@ -118,15 +126,24 @@ def tick():
         QUEUE[0]["phase"] = "waiting"
     if not ACTIVE and QUEUE and now >= QUEUE[0]["deadline"]:
         race = QUEUE.pop(0)
-        if len(race["players"]) == 1:
+        if race.get("mode") != "postas" and len(race["players"]) == 1:
             race["players"].extend([make_bot(i) for i in range(4)])
         race["phase"] = "running"
         race["last"] = now
         race["started"] = now
         race["next_scare"] = now + random.uniform(1.5, 2.8)
         race["effects"] = []
+        if race.get("mode") == "postas":
+            relay = race["relay"] = RelayRoom()
+            for p in race["players"]:
+                relay.add_team(p["id"], p["name"], appearance=p["appearance"])
+            relay.start()
+            RACES[race["id"]] = race
+            ACTIVE = race
+            return tick()
         for i, p in enumerate(race["players"]):
             p["lane"] = i
+            p["z"] = START_Z[i]
         RACES[race["id"]] = race
         ACTIVE = race
     for race in list(RACES.values()):
@@ -134,11 +151,21 @@ def tick():
             continue
         dt = min(.1, now - race["last"])
         race["last"] = now
+        if race.get("mode") == "postas":
+            race["relay"].tick(dt)
+            if race["relay"].phase == "finished":
+                race["phase"] = "finished"
+                race["ended"] = now
+                PENDING_RESULTS[race["id"]] = public(race)
+            continue
         scare(race, now)
         for p in race["players"]:
             if p["finished"]:
                 continue
-            speed = (7.2 if p["sprint"] else 5.8) * (.55 if now < p["slow_until"] else 1)
+            if p["bot"]:
+                p["steer"] = max(-1, min(1, -p["z"] * 1.2)) if p["x"] > 2 else 0
+            p["z"] = max(-TRACK_EDGE, min(TRACK_EDGE, p["z"] + p["steer"] * 2.5 * dt))
+            speed = (7.2 if p["sprint"] else 5.8) * (.65 + .35 * p["throttle"]) * (.55 if now < p["slow_until"] else 1)
             if now < p["scare_until"]:
                 speed *= p["scare_factor"]
             step = min(dt, max(0, (15 - p["x"]) / speed))
@@ -148,14 +175,19 @@ def tick():
                 for i, x in enumerate(RINGS):
                     if i not in p["attempts"] and x - (p["x"] + 2.2) <= p["offsets"][i]:
                         strike(p, p["aims"][i], i)
-                if random.random() < dt * .18:
-                    bump(race, p, random.choice((-1, 1)), now)
             for i, x in enumerate(RINGS):
                 if p["x"] + 2.2 > x + 1.45:
                     p["attempts"].add(i)
             if p["x"] >= 15 - 1e-8:
                 p["x"] = 15
                 p["finished"] = True
+        # Nearby horses can impede a rider coming from behind as they cross.
+        for p in race["players"]:
+            if p["finished"]:
+                continue
+            if any(not q["finished"] and 0 < q["x"] - p["x"] < 1.25
+                   and abs(q["z"] - p["z"]) < .62 for q in race["players"] if q is not p):
+                p["slow_until"] = max(p["slow_until"], now + .25)
         if all(p["finished"] for p in race["players"]):
             race["phase"] = "finished"
             race["ended"] = now
@@ -172,13 +204,20 @@ def loop():
         time.sleep(.03)
 
 def public(race):
+    if race.get("mode") == "postas":
+        return {"id": race["id"], "mode": "postas", "phase": race["phase"],
+                "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
+                "queue_position": QUEUE.index(race) + 1 if race in QUEUE else 0,
+                "players": [{k: p[k] for k in ("id", "name", "appearance")} for p in race["players"]],
+                "relay": race["relay"].snapshot() if "relay" in race else None}
     return {"id": race["id"], "phase": race["phase"],
+            "mode": "sortija",
             "effect_time": max(0, (race.get("ended", time.monotonic()) - race["started"])) if "started" in race else 0,
             "effects": race.get("effects", []),
             "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
             "queue_position": QUEUE.index(race) + 1 if race in QUEUE else 0,
-            "spectating": public(ACTIVE) if ACTIVE and ACTIVE is not race else None,
-            "players": [{**{k: p[k] for k in ("id", "name", "bot", "appearance", "x", "score", "hits", "elapsed", "finished", "hit_time", "lane")},
+            "spectating": public(ACTIVE) if ACTIVE and ACTIVE is not race and ACTIVE.get("mode") != "postas" else None,
+            "players": [{**{k: p[k] for k in ("id", "name", "bot", "appearance", "x", "z", "score", "hits", "elapsed", "finished", "hit_time", "lane")},
                          "stumbling": p["slow_until"] > time.monotonic(),
                          "scared": p["scare_until"] > time.monotonic(),
                          "attempts": sorted(p["attempts"])}
@@ -203,8 +242,20 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path)
+        if path.path == "/api/profile":
+            key = parse_qs(path.query).get("id", [""])[0][:80]
+            if not key:
+                return self.reply({"error": "Falta el perfil"}, 400)
+            try:
+                return self.reply({"profile": read_profile(key)})
+            except (OSError, sqlite3.Error):
+                return self.reply({"error": "No se pudo cargar el perfil"}, 503)
         if path.path == "/api/status":
             return self.reply({"mode": "shared"})
+        if path.path == "/api/world":
+            return self.reply(WORLD)
+        if path.path == "/api/world/places":
+            return self.reply({"places": WORLD["landmarks"], "attribution": WORLD["attribution"]})
         if path.path == "/api/social":
             with LOCK:
                 try:
@@ -236,6 +287,14 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, TypeError):
             return self.reply({"error": "Datos inválidos"}, 400)
         path = urlparse(self.path).path
+        if path == "/api/profile":
+            key = str(data.get("id", ""))[:80]
+            if not key:
+                return self.reply({"error": "Falta el perfil"}, 400)
+            try:
+                return self.reply({"profile": save_profile(key, data)})
+            except (OSError, sqlite3.Error):
+                return self.reply({"error": "No se pudo guardar el perfil"}, 503)
         with LOCK:
             if path in ("/api/presence", "/api/chat", "/api/social-leave"):
                 try:
@@ -253,7 +312,10 @@ class Handler(SimpleHTTPRequestHandler):
             tick()
             if path == "/api/join":
                 name = str(data.get("name", "")).strip()[:24] or "Jinete"
-                p, race = enqueue(name, data.get("appearance"))
+                try:
+                    p, race = enqueue(name, data.get("appearance"), data.get("mode", "sortija"))
+                except ValueError:
+                    return self.reply({"error": "Modo de carrera desconocido"}, 400)
                 return self.reply({"player": p["id"], "race": public(race)})
             key, pid = data.get("race"), data.get("player")
             race = RACES.get(key) or next((r for r in QUEUE if r["id"] == key), None)
@@ -266,13 +328,28 @@ class Handler(SimpleHTTPRequestHandler):
                     QUEUE.remove(race)
                 return self.reply({"ok": True})
             if path == "/api/action" and race["phase"] == "running":
+                if race.get("mode") == "postas":
+                    try:
+                        race["relay"].action(pid, data.get("steer", 0), data.get("throttle", 1), data.get("sprint", False))
+                    except (TypeError, ValueError):
+                        return self.reply({"error": "Control inválido"}, 400)
+                    return self.reply({"ok": True})
                 p["sprint"] = bool(data.get("sprint", False))
+                def bounded(value, low, high, default):
+                    try:
+                        value = float(value)
+                        return max(low, min(high, value)) if math.isfinite(value) else default
+                    except (TypeError, ValueError):
+                        return default
+                p["steer"] = bounded(data.get("steer", 0), -1, 1, 0)
+                p["throttle"] = bounded(data.get("throttle", 1), 0, 1, 1)
                 if data.get("bump") in (-1, 1):
                     bump(race, p, data["bump"], time.monotonic())
                 if data.get("strike"):
                     try:
                         aim = float(data.get("aim", 2.42))
-                        strike(p, aim)
+                        strike(p, bounded(aim, 1.9, 2.85, 2.42),
+                               aim_side=bounded(data.get("aimSide", 0), -1.25, 1.25, 0))
                     except (TypeError, ValueError):
                         pass
                 return self.reply({"ok": True})
@@ -286,6 +363,7 @@ class GameHTTPServer(ThreadingHTTPServer):
 if __name__ == "__main__":
     from mongo_store import database
     database()
+    ensure_catalog()
     threading.Thread(target=loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8000"))
     print(f"Ring Racer disponible en http://localhost:{port}", flush=True)

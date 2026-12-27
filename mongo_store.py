@@ -22,6 +22,11 @@ def database():
     if _database is None:
         from pymongo import MongoClient
         client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-        client.admin.command('ping')
+        try:
+            with mongo_errors():
+                client.admin.command('ping')
+        except OSError:
+            client.close()
+            raise
         _database = client['ring-racer']
     return _database

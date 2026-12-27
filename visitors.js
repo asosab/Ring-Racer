@@ -52,7 +52,13 @@ export function createVisitors(scene,container) {
   }
   function render(camera,local,racing,racers,ownId,ownX,ownLane,lanes,dt) {
     const active=new Set(), labelKeys=new Set();
-    const list=visitors.filter(p=>p.id!==self);
+    const list=visitors.filter(p=>p.id!==self).flatMap(p=>{
+      if(p.area!=='centro')return [p];
+      const x=p.z-7,z=-9-p.x;
+      if(x < -30 || x > 30 || z < -6.5 || z > 4.5)return [];
+      const balcony=(p.y||0)>.5;
+      return [{...p,x,z:balcony?-5.85:z,area:balcony?'balcony':'street',riding:false}];
+    });
     if(!racing) list.push({...local,id:self || 'local',name:local.name,appearance:local.appearance});
     const racingIds=new Set(racers.map(p=>p.id));
     for(const p of list) {

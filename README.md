@@ -1,53 +1,48 @@
 # Ring Racer
 
-Juego 3D de la sortija inspirado en la calle Beni de Santa Cruz de la Sierra. La presentación pasa de una vista aérea de los cuatro anillos a una recreación de la casona del Altillo Beni.
+Recreación 3D del centro de Santa Cruz de la Sierra y de la sortija del Altillo Beni.
 
-## Jugar
+## Modos
 
-Anotate junto a los caballos. Corren hasta cinco jinetes y se disputa una carrera por vez. Si ya hay cinco anotados, tu turno pasa a la siguiente. Mientras esperás, podés mirar desde la calle o desde el Altillo.
+- **Paseo**. Explorá las calles a caballo o a pie, visitá las plazas y subí al corredor del Altillo. Arrastrá la escena para mirar alrededor.
+- **Postas**. Hasta cinco equipos recorren el circuito Altillo, Plaza 24 de Septiembre, Parque El Arenal y Altillo. Los relevos de montura se realizan al cruzar los puntos de control. Un jugador controla cada equipo.
+- **Sortija**. Hasta cinco jinetes se disputan un único anillo. Desplazá el caballo libremente hacia el centro y apuntá la vara. Gana quien ensarte primero. Si nadie lo logra, no hay ganador.
 
-Si se anota una sola persona, se suman cuatro rivales automáticos. Con dos o más personas corren únicamente humanos. Mantené Mayús o Acelerar para ganar velocidad. Apuntá con el ratón y hacé clic al llegar al único anillo. También podés pulsar espacio para ensartar. A y D producen un roce de juego con un rival cercano y lo demoran brevemente. Gana quien ensarte primero. Si nadie lo logra, no hay ganador.
+Las carreras comparten una cola y se realizan de a una. Si se anota una sola persona, se agregan cuatro rivales automáticos. Los espectadores pueden recorrer el centro y anotarse al siguiente turno.
 
-La calle se viste con guirnaldas y luces de Navidad. Los estallidos de los niños pueden acelerar o demorar brevemente a un caballo elegido al azar. El botón Sonido activa los efectos suaves de audio.
+En la sortija, el dedo izquierdo gira y regula la marcha del caballo. El derecho apunta la vara y se suelta para ensartar. Con teclado se usan A y D para girar, Mayús para acelerar, flechas verticales y J y L para apuntar, y espacio para ensartar. En postas, W acelera, S frena y A y D desplazan la montura.
+
+## Personajes
+
+El nombre, el estilo, el color y la montura se guardan en el navegador. Cuando hay servidor compartido, se guarda también una copia del perfil en la base del juego. El perfil se recupera en ese navegador. La sincronización entre dispositivos mediante una cuenta de correo todavía no está integrada.
+
+Los jinetes de Tripo se ajustan a la silla y conservan una banda del color elegido. El caballo Tripo dispone de una caminata y se usa en el paseo. Para el galope se usan monturas articuladas del juego. La fachada y el kiosco de Tripo se usan en la escenografía, con instancias y niveles de detalle.
 
 ## Ejecutar
 
-Con Python 3, desde esta carpeta ejecutá `python server.py` y abrí `http://localhost:8000`. Los jugadores que usan el mismo servidor comparten la carrera y la cola.
+Desde esta carpeta
 
-GitHub Pages sirve la versión estática. Allí se puede correr individualmente contra bots. Las carreras entre equipos distintos requieren ejecutar el servidor de partidas en un alojamiento que ejecute Python. El servidor no forma parte de GitHub Pages.
+~~~text
+python server.py
+~~~
 
-La versión actual usa nombres de juego para anotarse. El acceso por correo con código todavía no está integrado.
+Abrí `http://localhost:8000`. Para el servicio compartido, todos deben entrar al mismo servidor. GitHub Pages permite el paseo local y la sortija contra bots. Las postas compartidas, la presencia y el chat necesitan el servidor Python.
 
-El servidor compartido guarda las carreras terminadas en una base SQLite llamada `ring-racer.sqlite3`. Por defecto queda en la carpeta hermana `ring-racer-data`. La variable `RING_RACER_DB` permite indicar otra ruta. Se guardan participantes, tiempos, resultados y efectos de la carrera. La versión estática de GitHub Pages no guarda carreras en el servidor.
+El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante `RING_RACER_MONGO_URI`, selecciona la base independiente `ring-racer`. Al iniciar registra el catálogo geográfico y guarda carreras, mensajes y perfiles en esa base. El adaptador para la integración temporal de NodeLab está en `deploy/nodelab-route.js`.
 
-## Visitantes y conversación en directo
+## Datos y referencias
 
-Cada visitante conectado aparece con su nombre sobre el personaje. Puede pasear con las flechas o WASD, elegir la calle o el Altillo y mirar la carrera en curso. Al correr, su nombre aparece sobre el jinete. El chat bajo la escena comparte nombre y mensaje con los demás visitantes. El servidor conserva los últimos mensajes en SQLite y los muestra al volver a entrar.
+El catálogo `geografia/centro.json` contiene 457 segmentos viales y seis plazas y parques. La geometría procede de OpenStreetMap y el límite del primer anillo es aproximado. Los edificios, los interiores y el aspecto histórico de las plazas son interpretaciones. El circuito de postas sigue las vías disponibles y pasa cerca de los centros de las plazas. El trazado no incorpora sentidos únicos ni diferencias de altura.
 
-La presencia y el chat se actualizan aproximadamente cada segundo. Para compartirlos entre dispositivos, todos deben abrir la página servida por la misma instancia de `server.py`. GitHub Pages por sí solo no ejecuta ese servidor y muestra el chat como desconectado.
-
-La base todavía no vincula partidas a cuentas de correo. La instalación en Contabo está pendiente.
-
-## Historia y geografía
-
-La calle de tierra, las figuras, los puestos y los gestos son una recreación artística. La Subalcaldía del Distrito 11 vincula el corredor del Altillo con la sortija. Una crónica de El Deber menciona a Elvira y Candelaria entre las herederas residentes en 1916. Su aspecto y su presencia como espectadoras son interpretativos.
-
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+- [Código municipal de Urbanismo y Obras](https://www.gmsantacruz.gob.bo/pdf/Codigo_de_Urbanismo_y_Obras_TOMO_III.pdf)
 - [Museo de la Ciudad Altillo Beni](https://distritomunicipal11.gmsantacruz.gob.bo/museo-de-la-ciudad-altillo-beni)
-- [Crónica de El Deber](https://eldeber.com.bo/santa-cruz/como-para-poner-la-piel-de-gallina-actividad-paranormal-en-el-centro-historico-cruceno_507492/)
-- [Guía de Juegos Populares, Luis Darío Vásquez Rivero](https://www.soysantacruz.com.bo/SSCB_Contenidos.php?CualBasAux=sscb&CualForAux=general&CualOpcAux=21&CualSubOpcAux=CO-01_Sortija.&CualTabAux=juegospopulares)
 
-El mapa del centro utiliza geometrías de [OpenStreetMap](https://www.openstreetmap.org/copyright), © sus colaboradores, bajo [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). El extracto procesado está en `assets/centro.json`. Los anillos de la presentación son esquemáticos. Google Maps y Street View se consultaron como referencias visuales. No se incluyen sus imágenes.
+Consultá `geografia/README.md`, `ESCENARIOS.md` y `PERSONAJES.md` para los datos y las referencias visuales.
 
-## Recursos y pruebas
+## Pruebas
 
-Los modelos de caballo y personaje se generaron en Tripo Studio y se exportaron en GLB con animaciones. Three.js se distribuye con su licencia en `vendor/LICENSE`.
-
-La política de los bots se ajustó mediante simulaciones de reacción y puntería. Para repetir el ajuste ejecutá `python tools/train-bots.py`. El conversor `tools/build-map.py` espera un extracto OSM XML en `assets/centro.osm`. El área utilizada se obtiene en [OpenStreetMap](https://api.openstreetmap.org/api/0.6/map?bbox=-63.185,-17.785,-63.1785,-17.7765).
-
-Para probar las reglas y los turnos ejecutá `python -m unittest discover -s tests -v`.
-
-## Referencias visuales
-
-La presentación muestra fotografías actuales de los dos primeros anillos. Sus autores y licencias figuran en [Créditos](assets/anillos/CREDITOS.md). El recorrido 3D posterior es esquemático.
-
-El corredor del Altillo se inspira en la descripción municipal y en una fotografía de la fachada anterior a la restauración publicada por [Villa Magna](https://www.villamagna-aparthotel.com/altillo-beni.html). Su fecha exacta no está verificada. [Textos Urbanos](https://es.scribd.com/document/1010059092/Colegio-de-Arquitectos-Santa-Cruz-textos-Urbanos-2025-Baja), página 81, identifica un relevamiento de la Casa Arenales de 1974. No se ha verificado una fotografía de 1916. La premiación es una adaptación del juego.
+~~~text
+python -m unittest discover -s tests
+node --experimental-loader ./tests/three-loader.mjs --test tests/*.test.mjs
+~~~

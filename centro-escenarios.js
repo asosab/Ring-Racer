@@ -1,0 +1,326 @@
+// Escenografía estática del centro. Coordenadas locales en metros, X este y Z sur.
+// Los modelos opcionales son Object3D ya cargados (por ejemplo, escenas de GLB de Tripo).
+const LANDMARKS = {
+  'plaza-24-de-septiembre': {type:'plaza', width:90, depth:90},
+  'parque-el-arenal': {type:'laguna', width:150, depth:105},
+  'plazuela-colon': {type:'plazuela', width:50, depth:50},
+  'plazuela-6-de-agosto': {type:'plazuela', width:50, depth:50},
+  'plazuela-callejas': {type:'plazuela', width:45, depth:45},
+  'plaza-nuflo-de-chavez': {type:'plazuela', width:100, depth:100}
+};
+const WALLS = [0xd9ad79,0xe4c99a,0xc99974,0xe2ba88,0xc68e73,0xd8c6a0];
+const ROOFS = [0x985640,0xa65f44,0x89523e];
+const point = p => Array.isArray(p) ? {x:p[0],z:p[1]} : p;
+const finitePoint = p => p && Number.isFinite(p.x) && Number.isFinite(p.z);
+const hash = n => { const x=Math.sin(n*127.1+311.7)*43758.5453; return x-Math.floor(x); };
+const inside = (x,z,polygon) => {
+  let yes=false;
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
+    const a=point(polygon[i]), b=point(polygon[j]);
+    if((a.z>z)!==(b.z>z) && x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x) yes=!yes;
+  }
+  return yes;
+};
+function transform(x,z,yaw,dx,dz) {
+  return [x+Math.cos(yaw)*dx+Math.sin(yaw)*dz,z-Math.sin(yaw)*dx+Math.cos(yaw)*dz];
+}
+function roofGeometry(T) {
+  // Techo a dos aguas, con aleros y extremos cerrados.
+  const v=[-.5,0,-.5, .5,0,-.5, 0,1,-.5, -.5,0,.5, 0,1,.5, .5,0,.5];
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));
+  g.setIndex([0,2,1,3,5,4,0,3,4,0,4,2,1,2,4,1,4,5,0,1,5,0,5,3]);
+  const flat=g.toNonIndexed(); flat.computeVertexNormals(); return flat;
+}
+function makeResources(T) {
+  const geometries={
+    box:new T.BoxGeometry(1,1,1),
+    trunk:new T.CylinderGeometry(.38,.5,1,7),
+    column:new T.CylinderGeometry(.5,.5,1,8),
+    crown:new T.IcosahedronGeometry(.5,0),
+    roof:roofGeometry(T)
+  };
+  return {geometries,material:new T.MeshLambertMaterial({color:0xffffff,side:T.DoubleSide})};
+}
+function makeBatches(T, group, resources) {
+  const {geometries,material}=resources;
+  const batches=new Map(), dummy=new T.Object3D();
+  function add(shape,color,x,y,z,sx,sy,sz,yaw=0) {
+    if(!batches.has(shape)) batches.set(shape,{shape,matrices:[],colors:[]});
+    dummy.position.set(x,y,z); dummy.rotation.set(0,yaw,0);
+    dummy.scale.set(sx,sy,sz); dummy.updateMatrix();
+    batches.get(shape).matrices.push(dummy.matrix.clone());
+    batches.get(shape).colors.push(color);
+  }
+  function finish() {
+    for(const {shape,matrices,colors} of batches.values()) {
+      const mesh=new T.InstancedMesh(geometries[shape],material,matrices.length);
+      matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(colors[i]));});
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.instanceColor.needsUpdate=true; group.add(mesh);
+    }
+  }
+  return {add,finish};
+}
+function placeModel(T, group, source, x,z,yaw,width,depth,height) {
+  const bounds=new T.Box3().setFromObject(source);
+  if(bounds.isEmpty()) return false;
+  const size=bounds.getSize(new T.Vector3());
+  if(size.x<=0 || size.y<=0 || size.z<=0) return false;
+  const center=bounds.getCenter(new T.Vector3());
+  const root=new T.Group(), fitted=new T.Group();
+  // Conserva las proporciones del modelo y apoya su base en el suelo.
+  const scale=Math.min(width/size.x,depth/size.z,height/size.y);
+  fitted.scale.setScalar(scale);
+  fitted.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  fitted.add(source.clone(true)); root.add(fitted);
+  root.position.set(x,.04,z); root.rotation.y=yaw; group.add(root); return true;
+}
+function staticModel(T,source) {
+  // Las mallas rígidas se reutilizan mediante instancias, incluso si el GLB tiene varios nodos.
+  const root=source.clone(true);
+  root.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(root);
+  if(bounds.isEmpty()) return null;
+  const size=bounds.getSize(new T.Vector3()), center=bounds.getCenter(new T.Vector3());
+  if(size.x<=0 || size.y<=0 || size.z<=0) return null;
+  const parts=[];
+  let supported=true;
+  root.traverse(o=>{
+    if(!o.isMesh) return;
+    if(o.isSkinnedMesh || o.isInstancedMesh || o.morphTargetInfluences?.length) supported=false;
+    else parts.push({geometry:o.geometry,material:o.material,matrix:o.matrixWorld.clone()});
+  });
+  return supported && parts.length ? {size,center,minY:bounds.min.y,parts} : null;
+}
+function addModelInstance(T,chunk,template,x,z,yaw,w,d,h) {
+  if(!chunk.models.has(template)) chunk.models.set(template,[]);
+  const scale=Math.min(w/template.size.x,d/template.size.z,h/template.size.y);
+  const fitted=new T.Matrix4().compose(
+    new T.Vector3(-template.center.x*scale,-template.minY*scale,-template.center.z*scale),
+    new T.Quaternion(),new T.Vector3(scale,scale,scale));
+  const placement=new T.Matrix4().compose(new T.Vector3(x,.04,z),
+    new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw),new T.Vector3(1,1,1));
+  chunk.models.get(template).push(placement.multiply(fitted));
+}
+function finishModelInstances(T,chunk) {
+  for(const [template,matrices] of chunk.models) for(const part of template.parts) {
+    const mesh=new T.InstancedMesh(part.geometry,part.material,matrices.length);
+    matrices.forEach((m,i)=>mesh.setMatrixAt(i,new T.Matrix4().multiplyMatrices(m,part.matrix)));
+    mesh.instanceMatrix.needsUpdate=true; chunk.near.add(mesh);
+  }
+}
+function facade(batch, f, index, detail=true) {
+  const {x,z}=f, yaw=f.rotation||0, w=f.width||10, d=f.depth||8, h=f.height||5.4;
+  const style=f.style??Math.floor(hash(index+1)*3);
+  const wall=WALLS[Math.floor(hash(index+3)*WALLS.length)];
+  const roof=ROOFS[Math.floor(hash(index+7)*ROOFS.length)];
+  function part(shape,color,lx,y,lz,sx,sy,sz,turn=0) {
+    const [px,pz]=transform(x,z,yaw,lx,lz);
+    batch.add(shape,color,px,y,pz,sx,sy,sz,yaw+turn);
+  }
+  part('box',wall,0,h/2,0,w,h,d);
+  // A distancia solo hacen falta el volumen y el techo.
+  part('roof',roof,0,h,0,d+.65,1.25,w+.65,Math.PI/2);
+  if(!detail) return;
+  part('box',0xb89d7c,0,.16,0,w+.12,.32,d+.12);
+  part('box',0xe5cfaa,0,h-.14,0,w+.35,.27,d+.35);
+  // La cumbrera corre a lo largo de la fachada.
+  const front=d/2+.035;
+  part('box',0x654431,0,1.15,front,.95,2.3,.09);
+  const count=Math.max(1,Math.floor(w/3.4));
+  for(let i=0;i<count;i++) {
+    const lx=(i-(count-1)/2)*w/(count+.6);
+    if(Math.abs(lx)<1.1) continue;
+    part('box',0xe6cfa7,lx,1.95,front,.98,1.55,.12);
+    part('box',0x526052,lx,1.95,front+.08,.71,1.25,.08);
+  }
+  if(style===1) {
+    // Corredor de columnas y alero, típico de las casas del centro.
+    part('box',roof,0,3.08,front+.64,w+.35,.18,1.55);
+    for(let i=0;i<4;i++) {
+      const lx=(i/3-.5)*(w-.3);
+      part('column',0xd9c19a,lx,1.5,front+1.18,.17,3,.17);
+    }
+  }
+  if(style===2) {
+    part('box',0xe5cfaa,0,h*.61,front+.12,w+.15,.18,.45);
+    for(let i=0;i<3;i++) {
+      const lx=(i-1)*w/3.5;
+      part('box',0x654431,lx,h*.79,front+.04,.85,.9,.09);
+    }
+  }
+}
+function landmark(batch, T, group, item, spec, models) {
+  const {x,z}=item, w=item.width||spec.width, d=item.depth||spec.depth, yaw=item.rotation||0;
+  if(models[item.id] && placeModel(T,group,models[item.id],x,z,yaw,w,d,item.modelHeight||Math.max(w,d)*2)) return;
+  const polygon=(item.polygon||[]).map(point).filter(finitePoint);
+  function part(shape,color,lx,y,lz,sx,sy,sz,turn=0) {
+    const [px,pz]=transform(x,z,yaw,lx,lz);
+    batch.add(shape,color,px,y,pz,sx,sy,sz,yaw+turn);
+  }
+  const fits=(lx,lz) => {
+    if(polygon.length<3) return Math.abs(lx)<w/2-1 && Math.abs(lz)<d/2-1;
+    const [px,pz]=transform(x,z,yaw,lx,lz); return inside(px,pz,polygon);
+  };
+  if(polygon.length>=3) {
+    const shape=new T.Shape();
+    polygon.forEach((p,i)=>shape[i?'lineTo':'moveTo'](p.x,-p.z));
+    const ground=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshLambertMaterial({color:0x84965d,side:T.DoubleSide}));
+    ground.rotation.x=-Math.PI/2; ground.position.y=.035; group.add(ground);
+  } else part('box',0x84965d,0,.015,0,w,.04,d);
+  function path(lx,lz,sx,sz) {
+    // Los tramos cortos se recortan contra el contorno real.
+    if(fits(lx,lz) && fits(lx-sx/2,lz-sz/2) && fits(lx+sx/2,lz+sz/2))
+      part('box',0xc7ae83,lx,.055,lz,sx,.035,sz);
+  }
+  const step=5;
+  for(let lx=-w/2+step/2;lx<w/2;lx+=step) path(lx,0,step,3);
+  for(let lz=-d/2+step/2;lz<d/2;lz+=step) path(0,lz,3,step);
+  if(spec.type==='plaza') {
+    const reach=Math.min(w,d)*.64;
+    for(const a of [Math.PI/4,Math.PI*3/4,Math.PI*5/4,Math.PI*7/4]) {
+      for(let r=5;r<reach;r+=step) {
+        const lx=Math.sin(a)*r,lz=Math.cos(a)*r;
+        if(fits(lx-3,lz-3) && fits(lx+3,lz+3))
+          part('box',0xc7ae83,lx,.057,lz,2.4,.035,step+.1,a);
+      }
+    }
+  }
+  if(spec.type==='laguna') {
+    if(fits(0,-d*.21)) {
+      part('column',0x9e9273,0,.065,-d*.21,w*.48,.10,d*.24);
+      part('column',0x658e83,0,.13,-d*.21,w*.44,.06,d*.21);
+    }
+  } else if(spec.type==='plaza') {
+    part('box',0xb0a389,0,.22,0,4,.4,4);
+    part('box',0xc7b595,0,1.15,0,2.3,1.6,2.3);
+    part('column',0x635b49,0,2.7,0,.72,1.6,.72);
+    part('crown',0x635b49,0,3.55,0,.65,.75,.65);
+  } else if(fits(0,0)) {
+    part('column',0xb3a285,0,.22,0,3,.4,3);
+    part('column',0x758f83,0,.46,0,2.5,.08,2.5);
+  }
+  if(spec.type==='plaza' && models.kiosco) {
+    // Ubicación esquemática ajustable en el registro de la plaza.
+    const [lx,lz]=item.kioscoOffset||[w*.25,d*.22];
+    if(fits(lx,lz)) {
+      const [px,pz]=transform(x,z,yaw,lx,lz);
+      placeModel(T,group,models.kiosco,px,pz,yaw,7,7,6);
+    }
+  }
+  // Bancos y faroles junto a los paseos principales.
+  for(let lx=-w/2+7;lx<w/2-5;lx+=13) for(const lz of [-4.2,4.2]) {
+    if(!fits(lx-2,lz-1) || !fits(lx+2,lz+1)) continue;
+    if(spec.type==='laguna' && Math.abs(lx)<w*.27 && Math.abs(lz+d*.21)<d*.15) continue;
+    part('box',0x79553b,lx,.55,lz,1.8,.14,.42);
+    part('box',0x79553b,lx,.87,lz+.18,1.8,.4,.10);
+    for(const dx of [-.65,.65]) part('box',0x575347,lx+dx,.26,lz,.13,.5,.3);
+    part('column',0x514f43,lx+2,1.5,lz,.10,3,.10);
+    part('crown',0xe8ce8e,lx+2,3.05,lz,.42,.55,.42);
+  }
+  for(let lx=-w/2+5;lx<w/2-3;lx+=8) for(let lz=-d/2+5;lz<d/2-3;lz+=8) {
+    if(Math.abs(lx)<4 || Math.abs(lz)<4 || !fits(lx,lz)) continue;
+    if(spec.type==='laguna' && Math.abs(lx)<w*.27 && Math.abs(lz+d*.21)<d*.15) continue;
+    const seed=hash(lx*17+lz*31), h=3.6+seed*2;
+    part('trunk',0x806348,lx,h/2,lz,.36,h,.36);
+    if(seed>.48) {
+      for(let j=0;j<4;j++) {
+        const a=j*Math.PI/2;
+        part('crown',0x617d43,lx+Math.sin(a)*.65,h,lz+Math.cos(a)*.65,1.05,.42,1.9,a);
+      }
+    } else part('crown',0x70864c,lx,h,lz,3.1,2.6,3.1);
+  }
+}
+export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], models={}}={}) {
+  const group=new T.Group(); group.name='Centro histórico'; scene.add(group);
+  const resources=makeResources(T), batch=makeBatches(T,group,resources);
+  const templates=new Map();
+  landmarks.forEach(item=>{
+    if(!finitePoint(item)) return;
+    const spec=LANDMARKS[item.id]||{type:'plazuela',width:40,depth:40};
+    landmark(batch,T,group,item,spec,models);
+  });
+  const chunks=new Map(), chunkSize=180;
+  facades.forEach((f,i)=>{
+    if(!finitePoint(f)) return;
+    const model=models[f.model||('facade-'+(f.style??0))]||models.facade;
+    const cx=Math.floor(f.x/chunkSize),cz=Math.floor(f.z/chunkSize),key=cx+','+cz;
+    if(!chunks.has(key)) {
+      const near=new T.Group(),far=new T.Group();
+      group.add(near,far);
+      near.visible=false;
+      chunks.set(key,{near,far,models:new Map(),x:(cx+.5)*chunkSize,z:(cz+.5)*chunkSize,
+        detailed:makeBatches(T,near,resources),simple:makeBatches(T,far,resources)});
+    }
+    const chunk=chunks.get(key);
+    if(model && !templates.has(model)) templates.set(model,staticModel(T,model));
+    const template=model && templates.get(model);
+    if(template) addModelInstance(T,chunk,template,f.x,f.z,f.rotation||0,f.width||10,f.depth||8,f.height||5.4);
+    else if(model && placeModel(T,chunk.near,model,f.x,f.z,f.rotation||0,f.width||10,f.depth||8,f.height||5.4)) {
+      // Los modelos animados se clonan solo en las zonas cercanas.
+    } else facade(chunk.detailed,f,i,true);
+    facade(chunk.simple,f,i,false);
+  });
+  batch.finish();
+  for(const c of chunks.values()) {c.detailed.finish();c.simple.finish();finishModelInstances(T,c);}
+  // Llamar en cada frame con la cámara para activar detalle cerca del jugador.
+  group.userData.update = camera=>{
+    const p=camera.position;
+    for(const c of chunks.values()) {
+      const near=Math.hypot(p.x-c.x,p.z-c.z,p.y)<260;
+      c.near.visible=near; c.far.visible=!near;
+    }
+  };
+  return group;
+}
+
+// Distribuye fachadas orientadas hacia la calle sin ocupar otros caminos ni plazas.
+// roads: [{points:[{x,z}|[x,z]],width}], landmarks: [{x,z,width,depth}].
+export function createFacadeLayout(roads, {landmarks=[], spacing=14, setback=3, depth=8, max=5000}={}) {
+  const segments=[];
+  roads.forEach((road,id)=>{
+    const pts=(road.points||[]).map(point).filter(finitePoint);
+    for(let i=1;i<pts.length;i++) {
+      const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z);
+      if(len>.01) segments.push({a,b,len,id,width:road.width||8});
+    }
+  });
+  const distanceToSegment=(x,z,s)=>{
+    const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z;
+    const t=Math.max(0,Math.min(1,((x-s.a.x)*dx+(z-s.a.z)*dz)/(s.len*s.len)));
+    return Math.hypot(x-s.a.x-t*dx,z-s.a.z-t*dz);
+  };
+  const grid=new Map(), cell=32;
+  const key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
+  function nearby(x,z) {
+    const a=[];
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++)
+      a.push(...(grid.get(key(x+i*cell,z+j*cell))||[]));
+    return a;
+  }
+  const output=[];
+  // Mantiene la distancia acumulada a lo largo de cada calle.
+  let last=-1, next=spacing/2;
+  for(const s of segments) {
+    if(s.id!==last) {last=s.id; next=spacing/2;}
+    for(let t=next;t<s.len;t+=spacing) {
+      const dx=(s.b.x-s.a.x)/s.len, dz=(s.b.z-s.a.z)/s.len;
+      for(const side of [-1,1]) {
+        if(output.length>=max) return output;
+        const nx=-dz*side,nz=dx*side, offset=s.width/2+setback+depth/2;
+        const x=s.a.x+dx*t+nx*offset,z=s.a.z+dz*t+nz*offset;
+        const width=spacing-1.5, radius=Math.hypot(width,depth)/2;
+        if(segments.some(q=>q.id!==s.id && distanceToSegment(x,z,q)<q.width/2+radius)) continue;
+        if(landmarks.some(l=>Math.abs(x-l.x)<(l.width||50)/2+radius && Math.abs(z-l.z)<(l.depth||50)/2+radius)) continue;
+        if(nearby(x,z).some(q=>Math.hypot(x-q.x,z-q.z)<radius+q.radius-.5)) continue;
+        const f={x,z,width,depth,height:5.4,rotation:Math.atan2(-nx,-nz),style:Math.floor(hash(output.length+11)*3)};
+        output.push(f);
+        const k=key(x,z); if(!grid.has(k)) grid.set(k,[]); grid.get(k).push({x,z,radius});
+      }
+    }
+    const remainder=(s.len-next)%spacing;
+    next=remainder<0?next-s.len:spacing-remainder;
+  }
+  return output;
+}

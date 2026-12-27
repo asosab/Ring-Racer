@@ -1,5 +1,6 @@
 const RINGS = [16];
 const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
+const START_Z = [-2.7,-1.35,0,1.35,2.7];
 
 export function createRaceClient(onUpdate) {
   let remote = false, race = null, me = '', interval = 0, policy = null, last = 0;
@@ -12,14 +13,14 @@ export function createRaceClient(onUpdate) {
   }).then(r=>{if(!r.ok) throw new Error('No se pudo conectar con la carrera'); return r.json();});
   const localPlayer = (name, bot=false, appearance={sex:'hombre',color:'verde'}) => ({id:String(Math.random()),name,bot,appearance,x:-26,score:0,hits:0,
     elapsed:0,finished:false,attempts:[],sprint:false,offsets:[],aims:[],hit_time:null,lane:0,slow_until:0,bump_at:-10,
-    scare_until:0,scare_factor:1});
-  function strike(p, aim, index) {
+    scare_until:0,scare_factor:1,z:0,steer:0,throttle:1});
+  function strike(p, aim, index, aimSide=0) {
     const candidates=RINGS.map((x,i)=>[Math.abs(x-p.x-2.2),i])
       .filter(([d,i])=>!p.attempts.includes(i) && (index===undefined || index===i)).sort((a,b)=>a[0]-b[0]);
     if(!candidates.length || candidates[0][0]>1.45) return;
     const [distance,i]=candidates[0]; p.attempts.push(i);
     const error=Math.abs(aim-2.42);
-    if(error<=.25 && distance<=.65){p.hits++;p.hit_time=p.elapsed;}
+    if(error<=.25 && distance<=.65 && Math.abs(p.z+aimSide)<=.30){p.hits++;p.hit_time=p.elapsed;}
   }
   const noise = () => Math.sqrt(-2*Math.log(Math.max(Math.random(),1e-8)))*Math.cos(2*Math.PI*Math.random());
   function tickLocal() {
@@ -37,7 +38,7 @@ export function createRaceClient(onUpdate) {
         race.phase='running';
         race.started=now; race.effect_time=0; race.effects=[];
         race.next_scare=now+1500+Math.random()*1300;
-        race.players.forEach((p,i)=>{p.lane=i;});
+        race.players.forEach((p,i)=>{p.lane=i;p.z=START_Z[i];});
       }
     } else if(race.phase==='running') {
       race.effect_time=(now-race.started)/1000;
@@ -53,7 +54,9 @@ export function createRaceClient(onUpdate) {
       }
       for(const p of race.players) {
         if(p.finished) continue;
-        const speed=(p.sprint?7.2:5.8)*(now<p.slow_until?.55:1)*(now<p.scare_until?p.scare_factor:1);
+        if(p.bot) p.steer=p.x>2 ? clamp(-p.z*1.2,-1,1) : 0;
+        p.z=clamp(p.z+p.steer*2.5*dt,-3.2,3.2);
+        const speed=(p.sprint?7.2:5.8)*(.65+.35*p.throttle)*(now<p.slow_until?.55:1)*(now<p.scare_until?p.scare_factor:1);
         const step=Math.min(dt,Math.max(0,(15-p.x)/speed));
         p.elapsed+=step; p.x+=step*speed;
         p.stumbling=now<p.slow_until;
@@ -61,6 +64,10 @@ export function createRaceClient(onUpdate) {
         if(p.bot) RINGS.forEach((x,i)=>{if(!p.attempts.includes(i) && x-p.x-2.2<=p.offsets[i]) strike(p,p.aims[i],i);});
         RINGS.forEach((x,i)=>{if(p.x+2.2>x+1.45&&!p.attempts.includes(i))p.attempts.push(i);});
         if(p.x>=15-1e-8){p.x=15;p.finished=true;}
+      }
+      for(const p of race.players) {
+        if(!p.finished && race.players.some(q=>q!==p&&!q.finished&&q.x>p.x&&q.x-p.x<1.25&&Math.abs(q.z-p.z)<.62))
+          p.slow_until=Math.max(p.slow_until,now+250);
       }
       if(race.players.every(p=>p.finished)) race.phase='finished';
     }
@@ -74,26 +81,41 @@ export function createRaceClient(onUpdate) {
       race=await r.json(); onUpdate(race,me);
     } else tickLocal();
   }
+  function beginPolling() {
+    last=performance.now();onUpdate(race,me);
+    let busy=false;
+    interval=setInterval(async()=>{
+      if(busy)return; busy=true;
+      try {await poll(); if(race?.phase==='finished')clearInterval(interval);}
+      catch(e){clearInterval(interval);onUpdate({phase:'error',error:e.message},me);}
+      finally{busy=false;}
+    },remote?150:30);
+  }
   return {
     async join(name, appearance) {
       await ready; clearInterval(interval);
       if(remote) {const s=await post('join',{name,appearance}); race=s.race; me=s.player;}
       else {const p=localPlayer(name||'Jinete',false,appearance); me=p.id; race={id:'local',phase:'waiting',countdown:5,
         deadline:performance.now()+10000,players:[p]};}
-      last=performance.now(); onUpdate(race,me);
-      let busy=false;
-      interval=setInterval(async()=>{
-        if(busy)return; busy=true;
-        try {await poll(); if(race?.phase==='finished')clearInterval(interval);}
-        catch(e){clearInterval(interval);onUpdate({phase:'error',error:e.message},me);}
-        finally{busy=false;}
-      },remote?150:30);
+      beginPolling();
     },
-    async action(aim,sprint,strikeNow=false,direction=0) {
+    async resume(id,player) {
+      await ready;
+      if(!remote)throw new Error('La carrera compartida no está disponible');
+      clearInterval(interval);
+      const response=await fetch('./api/race?id='+encodeURIComponent(id));
+      if(!response.ok)throw new Error('La carrera ya no está disponible');
+      const found=await response.json();
+      if(found.mode!=='sortija' || !found.players.some(p=>p.id===player))throw new Error('No se encontró la anotación');
+      race=found;me=player;beginPolling();
+    },
+    async action(aim,sprint,strikeNow=false,direction=0,controls={}) {
       if(!race || race.phase!=='running') return;
-      if(remote) {try {await post('action',{race:race.id,player:me,aim,sprint,strike:strikeNow,bump:direction});} catch {}}
+      const {steer=0,throttle=1,aimSide=0}=controls;
+      if(remote) {try {await post('action',{race:race.id,player:me,aim,sprint,strike:strikeNow,bump:direction,steer,throttle,aimSide});} catch {}}
       else {
-        const p=race.players.find(p=>p.id===me);p.sprint=sprint;if(strikeNow)strike(p,aim);
+        const p=race.players.find(p=>p.id===me);p.sprint=sprint;p.steer=clamp(steer,-1,1);p.throttle=clamp(throttle,0,1);
+        if(strikeNow)strike(p,aim,undefined,aimSide);
         const now=performance.now();
         if(direction && now-p.bump_at>=1500) {
           p.bump_at=now;

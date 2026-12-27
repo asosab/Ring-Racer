@@ -54,3 +54,12 @@ test('four distinct horse coats',()=>{
   assert.equal(horseDesigns.length,4);
   assert.equal(new Set(horseDesigns.map(d=>d.coat)).size,4);
 });
+test('rider animation is independent of the mount heading',async()=>{
+  const source=await loadRig('hombre');
+  const a=new T.Group(),b=new T.Group();
+  b.position.set(20,0,-10);b.rotation.y=Math.PI/2;
+  const first=fitModel(source,a),second=fitModel(source,b);
+  const spineA=findBone(first.wrapper,'Spine'),spineB=findBone(second.wrapper,'Spine');
+  first.animate(1,1);second.animate(1,1);
+  assert.ok(spineA.quaternion.angleTo(spineB.quaternion)<1e-5);
+});

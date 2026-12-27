@@ -6,7 +6,8 @@ export const colors = {
 const owned = new WeakSet();
 export function appearance(value = {}) {
   return { sex: value.sex === 'mujer' ? 'mujer' : 'hombre',
-    color: Object.hasOwn(colors, value.color) ? value.color : 'verde' };
+    color: Object.hasOwn(colors, value.color) ? value.color : 'verde',
+    horse: ['castano','bayo','morcillo','alazan'].includes(value.horse) ? value.horse : 'castano' };
 }
 export function makeRider() {
   const root = new T.Group();

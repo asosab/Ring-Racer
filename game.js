@@ -3,8 +3,10 @@ import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js';
 import { createRaceClient } from './race-client.js';
+import { createRaceControls } from './race-controls.js';
+import { createPlayerProfile } from './player-profile.js';
+import { makeMountedRider } from './mounted-rider.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
-import { makeRaceRider } from './race-rider.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
 import { createSocialUI } from './social-ui.js';
 import { createVisitors } from './visitors.js';
@@ -397,25 +399,33 @@ contactShadow.position.y=.015;
 horse.add(contactShadow);
 const mount = group(horse);
 mount.name = 'race-mount';
-const baseHorse = makeHorse(horseDesigns[0],{lite:true});
+const profile=createPlayerProfile();
+let selectedAppearance=appearance(profile.value.appearance);
+let baseHorse = makeHorse(horseDesigns.find(d=>d.id===selectedAppearance.horse)||horseDesigns[0],{lite:true});
 mount.add(baseHorse.root);
-let selectedAppearance = appearance();
-try {
-  selectedAppearance=appearance(JSON.parse(localStorage.getItem('ring-racer-appearance') || '{}'));
-} catch {}
 $('rider-sex').value=selectedAppearance.sex;
 $('rider-color').value=selectedAppearance.color;
-const rider = makeRaceRider(baseHorse.body, selectedAppearance);
+$('rider-horse').value=selectedAppearance.horse;
+let rider = makeMountedRider(baseHorse.body, selectedAppearance);
+function selectHorse() {
+  mount.remove(baseHorse.root);
+  baseHorse=makeHorse(horseDesigns.find(d=>d.id===selectedAppearance.horse)||horseDesigns[0],{lite:true});
+  mount.add(baseHorse.root);
+  rider=makeMountedRider(baseHorse.body,selectedAppearance);
+}
 function readAppearance() {
-  return appearance({sex:$('rider-sex').value,color:$('rider-color').value});
+  return appearance({sex:$('rider-sex').value,color:$('rider-color').value,horse:$('rider-horse').value});
 }
 function updateAppearance() {
+  const previous=selectedAppearance.horse;
   selectedAppearance=readAppearance();
   rider.setAppearance(selectedAppearance);
-  try {localStorage.setItem('ring-racer-appearance',JSON.stringify(selectedAppearance));} catch {}
+  if(previous!==selectedAppearance.horse) selectHorse();
+  profile.update({appearance:selectedAppearance});
 }
 $('rider-sex').addEventListener('change',updateAppearance);
 $('rider-color').addEventListener('change',updateAppearance);
+$('rider-horse').addEventListener('change',updateAppearance);
 const lance = group(horse);
 lance.position.set(.36,1.85,.28);
 rod(lance, 0x8c613a, [-.3,0,0],[1.85,0,0],.025,.018);
@@ -432,8 +442,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let snapshot = null, ownId = '', sprint = false, view = 'street', lastSync = 0;
 const rivals = new Map();
 const client = createRaceClient(onRace);
+const controls = createRaceControls({surface:canvas, keyboardTarget:document, onStrike:thrust});
+let buttonSprint=false, lastControlSend=0, lastControlKey='';
 const visitors=createVisitors(scene,canvas.parentElement);
-const social=createSocialUI({isRacing:()=>state.running,getAppearance:()=>selectedAppearance,
+const social=createSocialUI({profile,isRacing:()=>state.running,getAppearance:()=>selectedAppearance,
   getRacePlayer:()=>ownId,onVisitors:visitors.update});
 function onRace(race, id) {
   if (race.phase === 'error') {
@@ -443,6 +455,7 @@ function onRace(race, id) {
   snapshot=race; ownId=id; lastSync=performance.now();
   const me=race.players.find(p=>p.id===id);
   state.phase=race.phase; state.running=race.phase==='running';
+  controls.setActive(state.running);
   state.finished=race.phase==='finished';
   $('thrust').disabled=!state.running;
   $('sprint-button').disabled=!state.running;
@@ -450,6 +463,7 @@ function onRace(race, id) {
   $('bump-right').disabled=!state.running;
   $('rider-name').disabled=true;
   $('rider-sex').disabled=true; $('rider-color').disabled=true;
+  $('rider-horse').disabled=true;
   if (race.phase==='waiting' || race.phase==='queued') {
     state.x=-6; state.score=0; state.hits=0; state.elapsed=0;
     $('start').disabled=false; $('start').textContent='Retirar anotación';
@@ -458,10 +472,10 @@ function onRace(race, id) {
       'Salida en '+Math.ceil(race.countdown)+' s · '+race.players.length+'/5 jinetes';
   } else if (state.running && me) {
     state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed; state.stumbling=me.stumbling; state.scared=me.scared;
-    state.lane=lanes[race.players.indexOf(me)] ?? 0;
+    state.lane=me.z ?? lanes[race.players.indexOf(me)] ?? 0;
     $('start').disabled=true; $('start').textContent='En carrera';
     $('control-title').textContent='Ensartá la sortija';
-    $('message').textContent='Apuntá con el ratón y hacé clic al llegar al anillo';
+    $('message').textContent='Desplazá el caballo con la izquierda y apuntá con la derecha';
   } else if (state.finished && me && !$('results').open) {
     state.x=me.x; state.score=me.score; state.hits=me.hits; state.elapsed=me.elapsed;
     showResults(race);
@@ -494,16 +508,10 @@ function updateHud() {
   $('progress-bar').style.width = clamp((state.x + 26) / 41 * 100, 0, 100) + '%';
 }
 let thrustUntil = 0;
-let bumpUntil = 0, bumpDirection = 0;
-function tryBump(direction) {
-  if(!state.running) return;
-  bumpDirection=direction; bumpUntil=performance.now()+280;
-  client.action(state.aim,sprint,false,direction);
-}
-function thrust() {
+function thrust(input=controls.read()) {
   if (!state.running) return;
   thrustUntil = performance.now() + 260;
-  client.action(state.aim,sprint,true);
+  client.action(input.aim,input.sprint||buttonSprint,true,0,input);
 }
 $('start').onclick = async () => {
   if (['waiting','queued'].includes(state.phase)) return resetStreet();
@@ -512,10 +520,12 @@ $('start').onclick = async () => {
   catch(e){$('message').textContent=e.message; $('start').disabled=false;}
 };
 async function resetStreet() {
-  await client.leave(); snapshot=null; ownId=''; sprint=false;
+  await client.leave(); snapshot=null; ownId=''; sprint=false; buttonSprint=false;
+  controls.setActive(false); lastControlKey='';
   Object.assign(state,{phase:'idle',running:false,finished:false,x:-6,score:0,hits:0,elapsed:0,lane:0,aim:2.42});
   $('start').disabled=false; $('start').textContent='Anotarme'; $('rider-name').disabled=false;
   $('rider-sex').disabled=false; $('rider-color').disabled=false;
+  $('rider-horse').disabled=false;
   $('thrust').disabled=true; $('sprint-button').disabled=true;
   $('bump-left').disabled=true; $('bump-right').disabled=true;
   $('control-title').textContent='Jinetes frente al Altillo';
@@ -525,44 +535,16 @@ async function resetStreet() {
 $('again').onclick=()=>{$('results').close();resetStreet();};
 $('results').querySelector('.close').onclick=()=>{$('results').close();resetStreet();};
 $('results').addEventListener('cancel',()=>resetStreet());
-$('thrust').onclick = thrust;
-canvas.addEventListener('pointermove', e => {
-  const r = canvas.getBoundingClientRect();
-  state.aim = 2.85 - clamp((e.clientY - r.top) / r.height, 0, 1) * .95;
-});
-canvas.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'touch') {
-    const r = canvas.getBoundingClientRect();
-    state.aim = 2.85 - clamp((e.clientY - r.top) / r.height, 0, 1) * .95;
-  }
-  if(state.running && e.button===0) thrust();
-});
-document.addEventListener('keydown', e => {
-  if(/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
-  if (document.querySelector('dialog[open]')) return;
-  if (['Space','ArrowUp','ArrowDown'].includes(e.code) && state.running) {
-    e.preventDefault();
-    if (e.code === 'Space' && !e.repeat) thrust();
-    if (e.code === 'ArrowUp') state.aim = clamp(state.aim + .06, 1.9, 2.85);
-    if (e.code === 'ArrowDown') state.aim = clamp(state.aim - .06, 1.9, 2.85);
-  }
-  if (e.code==='ShiftLeft' && state.running && !sprint) {
-    sprint=true; client.action(state.aim,true);
-  }
-  if(state.running && !e.repeat && ['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)) {
-    e.preventDefault();
-    tryBump(['KeyA','ArrowLeft'].includes(e.code)?-1:1);
-  }
-});
-document.addEventListener('keyup',e=>{
-  if(e.code==='ShiftLeft' && sprint){sprint=false;client.action(state.aim,false);}
-});
+$('thrust').onclick = () => thrust();
 const sprintButton=$('sprint-button');
+let buttonSteer=0;
 for(const [id,dir] of [['bump-left',-1],['bump-right',1]]) {
-  $(id).onclick=()=>tryBump(dir);
+  const button=$(id);
+  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);buttonSteer=dir;});
+  for(const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,()=>{if(buttonSteer===dir)buttonSteer=0;});
 }
-sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();sprintButton.setPointerCapture(e.pointerId);sprint=true;client.action(state.aim,true);});
-for(const event of ['pointerup','pointercancel']) sprintButton.addEventListener(event,()=>{sprint=false;client.action(state.aim,false);});
+sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();sprintButton.setPointerCapture(e.pointerId);buttonSprint=true;});
+for(const event of ['pointerup','pointercancel','lostpointercapture']) sprintButton.addEventListener(event,()=>{buttonSprint=false;});
 for (const [button, dialog] of [['rules-button','rules'],['map-button','map'],['history-button','history'],['resident-1','history'],['resident-2','history']]) {
   $(button).onclick = () => { $(dialog).showModal(); };
   $(dialog).querySelector('.close').onclick = () => $(dialog).close();
@@ -615,7 +597,8 @@ resize();
 let last = 0, clock = 0, watchSync=0;
 const projected = new T.Vector3();
 const aerial = createCityIntro();
-let intro = true, introTime = 0, watched = null;
+const launchParams=new URLSearchParams(location.search);
+let intro = !launchParams.has('anotarme') && !launchParams.has('continuar'), introTime = 0, watched = null;
 const introLabels=[...$('intro-labels').children];
 const ringPhotos=[
   {file:'primer-anillo.jpg',title:'Primer anillo · Vista aérea',author:'Whiskeyouth',license:'CC BY-SA 4.0',
@@ -641,22 +624,35 @@ function showRingPhoto(index) {
   }
 }
 $('skip-intro').onclick=()=>{intro=false;};
+if(launchParams.has('anotarme')) {
+  window.addEventListener('load',()=>{$('start').click();},{once:true});
+}
+if(launchParams.has('continuar')) {
+  (async()=>{
+    try {
+      const saved=JSON.parse(sessionStorage.getItem('ring-racer-resume')||'{}');
+      if(!saved.race || !saved.player)throw new Error('No se encontró la anotación');
+      await client.resume(saved.race,saved.player);
+      sessionStorage.removeItem('ring-racer-resume');
+    } catch(error) {$('message').textContent=error.message;$('start').disabled=false;}
+  })();
+}
 setInterval(async()=>{
   if(state.phase==='idle' || state.phase==='finished') {
     watched=await client.current(); watchSync=performance.now();
   }
 },1500);
-function actor(key) {
+function actor(key,look={}) {
   if(!rivals.has(key)) {
     const copy=clone(horse); scene.add(copy);
     const previous=copy.getObjectByName('race-mount');
     const newMount=new T.Group();
     newMount.name='race-mount';
     previous.parent.add(newMount);
-    const variant=makeHorse(horseDesigns[(rivals.size+1)%horseDesigns.length],{lite:true});
+    const variant=makeHorse(horseDesigns.find(d=>d.id===look.horse)||horseDesigns[(rivals.size+1)%horseDesigns.length],{lite:true});
     newMount.add(variant.root);
     previous.removeFromParent();
-    const mounted=makeRaceRider(variant.body);
+    const mounted=makeMountedRider(variant.body,look);
     const mixer=horseAnimator(bindHorse(variant.root));
     rivals.set(key,{copy,mixer,mounted,mount:newMount});
   }
@@ -716,7 +712,22 @@ function frame(now) {
   const paused = false;
   const moving = state.running;
   const elapsedSync=clamp((now-lastSync)/1000,0,.18);
-  const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)) : state.x;
+  controls.update(dt);
+  const input=controls.read();
+  if(buttonSteer) input.steer=buttonSteer;
+  sprint=input.sprint || buttonSprint;
+  state.aim=input.aim;
+  if(state.running) {
+    const key=[input.steer,input.throttle,sprint,input.aimSide].map(v=>typeof v==='number'?v.toFixed(2):v).join(',');
+    if(key!==lastControlKey || now-lastControlSend>500) {
+      if(now-lastControlSend>90) {
+        client.action(input.aim,sprint,false,0,input);
+        lastControlKey=key; lastControlSend=now;
+      }
+    }
+  }
+  const ownX=state.running ? Math.min(15,state.x+elapsedSync*(sprint?7.2:5.8)*(.65+.35*input.throttle)) : state.x;
+  const ownZ=clamp(state.lane+input.steer*2.5*elapsedSync,-3.2,3.2);
   const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
   const effectsRace=state.running ? snapshot : observed;
   if(effectsRace) {
@@ -736,16 +747,16 @@ function frame(now) {
     if($('holiday-event').textContent) $('holiday-event').textContent='';
   }
   horse.visible=!observed;
-  horse.position.set(ownX, 0, state.running ? state.lane : 0);
+  horse.position.set(ownX, 0, state.running ? ownZ : 0);
   horse.rotation.z=state.running && state.stumbling ? Math.sin(clock*20)*.11 : state.running && state.scared ? Math.sin(clock*13)*.065 : 0;
-  horse.rotation.x=performance.now()<bumpUntil ? bumpDirection*.09 : 0;
+  horse.rotation.x=state.running ? -input.steer*.06 : 0;
   const visibleKeys=new Set();
   const racers=observed ? observed.players : state.running ? snapshot.players : [];
   racers.forEach((p,i)=>{
     if(!observed && p.id===ownId) return;
-    const a=actor(p.id); visibleKeys.add(p.id);
+    const a=actor(p.id,p.appearance); visibleKeys.add(p.id);
     if(a.look!==JSON.stringify(p.appearance)) {a.mounted.setAppearance(p.appearance || {sex:i%2?'mujer':'hombre',color:['azul','rojo','ocre','verde','crema'][i%5]}); a.look=JSON.stringify(p.appearance);}
-    a.copy.visible=true; a.copy.position.set(p.x,0,lanes[i]??0);
+    a.copy.visible=true; a.copy.position.set(p.x,0,p.z??lanes[i]??0);
     a.copy.rotation.z=p.stumbling ? Math.sin(clock*20)*.11 : p.scared ? Math.sin(clock*13)*.065 : 0;
     animateMount(a.mount,a.mixer,a.mounted,dt,1);
   });
@@ -763,13 +774,14 @@ function frame(now) {
   const thrusting = performance.now() < thrustUntil;
   const angle = Math.atan2(state.aim - 1.85, 1.85);
   lance.rotation.z = angle;
+  lance.rotation.y = -Math.atan2(input.aimSide-.28,1.85);
   lance.position.x = thrusting ? .65 : .36;
   people.forEach((p,i) => { p.rotation.z = Math.sin(clock*1.4+i) * .018; });
   prizeWinner.visible=state.finished && !!snapshot?.players.some(p=>p.hits);
   const focus=observed ? observed.players.reduce((s,p)=>s+p.x,0)/observed.players.length : ownX;
   if(state.running) {
-    camera.position.set(focus-5.3,2.7,state.lane+.10);
-    camera.lookAt(focus+5.5,1.72,state.lane*.78);
+    camera.position.set(focus-5.3,2.7,ownZ+.10);
+    camera.lookAt(focus+5.5,1.72,ownZ*.78);
   } else if(observed && view==='balcony') {
     camera.position.set(social.visitor.x-3.5,3.1,-5.4);
     camera.lookAt(focus,1.35,0);
@@ -782,7 +794,8 @@ function frame(now) {
     camera.lookAt(v.x+2.5,1.55,v.area==='balcony'?-2:v.z-1.1);
   }
   camera.updateMatrixWorld();
-  projected.set(ownX+.36+Math.cos(angle)*1.85,1.85+Math.sin(angle)*1.85,(state.running?state.lane:0)+.28).project(camera);
+  lance.updateWorldMatrix(true,false);
+  projected.set(1.85,0,0).applyMatrix4(lance.matrixWorld).project(camera);
   reticle.style.left = (projected.x*.5+.5)*100+'%';
   reticle.style.top = (-projected.y*.5+.5)*100+'%';
   reticle.style.display = state.running ? 'block' : 'none';

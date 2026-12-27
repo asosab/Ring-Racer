@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ring Racer · Explorar el centro</title>
+  <link rel="stylesheet" href="./centro.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <header><a href="./index.html">← Volver a la sortija</a><strong>Ring Racer · Centro de Santa Cruz</strong></header>
+  <main>
+    <section class="world" aria-label="Exploración del centro">
+      <canvas id="world"></canvas>
+      <div class="location"><span id="street">Cargando el centro…</span><small id="detail"></small></div>
+      <div class="pad" aria-label="Controles táctiles">
+        <button data-key="left" aria-label="Girar a la izquierda">←</button>
+        <button data-key="forward" aria-label="Avanzar">↑</button>
+        <button data-key="right" aria-label="Girar a la derecha">→</button>
+        <button data-key="back" aria-label="Retroceder">↓</button>
+      </div>
+    </section>
+    <aside>
+      <h1>Explorar el centro</h1>
+      <p>Recorré las calles del primer anillo a caballo o a pie. Usá W y S para avanzar y retroceder, A y D para girar.</p>
+      <label for="profile-name">Nombre del personaje</label>
+      <input id="profile-name" maxlength="24">
+      <label for="profile-sex">Personaje</label>
+      <select id="profile-sex"><option value="hombre">Hombre</option><option value="mujer">Mujer</option></select>
+      <label for="profile-color">Color de ropa</label>
+      <select id="profile-color"><option value="verde">Verde</option><option value="azul">Azul</option><option value="rojo">Rojo</option><option value="ocre">Ocre</option><option value="crema">Crema</option></select>
+      <label for="profile-horse">Caballo</label>
+      <select id="profile-horse"><option value="castano">Castaño</option><option value="bayo">Bayo</option><option value="morcillo">Morcillo</option><option value="alazan">Alazán</option></select>
+      <canvas id="minimap" width="320" height="320" aria-label="Mapa de calles y plazas"></canvas>
+      <label for="destination">Destino</label>
+      <select id="destination"></select>
+      <button id="travel">Ir al destino</button>
+      <button id="mount">Bajar del caballo</button>
+      <button id="balcony">Subir al Altillo</button>
+      <p id="notice" role="status"></p>
+      <h2>Carreras</h2>
+      <button id="relay-join">Anotarme a las postas</button>
+      <button id="sortija-join">Anotarme a la sortija</button>
+      <p id="race-status" role="status">Paseo libre</p>
+      <p class="credit">Arrastrá la escena para mirar alrededor. En postas, A y D desplazan al caballo, W acelera y S frena.</p>
+      <form id="world-chat"><label for="world-text">Conversación</label><div id="world-messages" role="log"></div><input id="world-text" maxlength="280" placeholder="Escribí un mensaje"><button>Enviar</button></form>
+      <p class="credit">Geografía © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Fachadas y plazas interpretativas. Límite aproximado.</p>
+    </aside>
+  </main>
+  <script type="module" src="./centro.js"></script>
+</body>
+</html>
