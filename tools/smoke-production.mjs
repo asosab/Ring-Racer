@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+
+const pages=process.argv[2]||'https://asosab.github.io/Ring-Racer/';
+const api=process.argv[3]||'https://api.statetty.com/api/ring-racer/';
+async function get(base,path) {
+  const response=await fetch(new URL(path,base),{signal:AbortSignal.timeout(30000),cache:'no-store'});
+  assert.equal(response.status,200,path+' respondió '+response.status);
+  return response;
+}
+try {
+  for(const page of ['','centro.html']) {
+    assert.match(await (await get(pages,page)).text(),/<canvas/i);
+    console.log('OK página',page||'inicio');
+  }
+  const scene=await (await get(pages,'centro.js')).text();
+  assert.match(scene,/altillo-historico-tripo/);
+  for(const name of ['altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo']) {
+    const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
+    assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
+    console.log('OK modelo',name);
+  }
+  const status=await (await get(api,'api/status')).json();
+  assert.equal(status.mode,'shared');
+  const world=await (await get(api,'api/world')).json();
+  assert.ok(world.roads.length>=400 && world.landmarks.length>0);
+  console.log('OK API compartida y geografía');
+} catch(error) {
+  console.error('Smoke de producción falló:',error.message);
+  process.exitCode=1;
+}

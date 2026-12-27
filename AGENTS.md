@@ -8,4 +8,6 @@ Cuando el cambio afecte al servicio compartido, actualiza también la integraci�
 
 Ejecuta las pruebas y los smoke directamente en producción. Comprueba la página publicada, los recursos modificados y la API cuando corresponda. El smoke de NodeLab acepta la URL pública con `node smoke.cjs https://api.statetty.com/api/ring-racer/`. Ejecuta las pruebas que escriben datos con identificadores de prueba reconocibles y elimina esos datos cuando exista una operación adecuada.
 
+Para comprobar Pages y la API compartida ejecuta `node tools/smoke-production.mjs` desde el repositorio actualizado. Amplía la comprobación cuando cambien las funciones o los recursos que cubre.
+
 Informa el commit publicado, las comprobaciones realizadas y cualquier bloqueo. Si una comprobación falla, corrige y vuelve a desplegar, o revierte el cambio si es necesario.
