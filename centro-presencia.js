@@ -1,6 +1,6 @@
 import {mergeRigidParts} from './rigid-parts.js';
 import {colors} from './appearance.js';
-import {makeHistoricalFigure} from './figura-historica.js';
+import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import {ALTILLO_FLOOR} from './altillo-historico.js';
 
 const finite=(v,fallback)=>Number.isFinite(v)?v:fallback;

@@ -1,3 +1,4 @@
+import {loadWalkingSource} from './walking-models.js';
 import {gameApiUrl} from './game-api.js?v=shared-2';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
@@ -6,12 +7,12 @@ import {createCentroEscenarios,createFacadeLayout} from './centro-escenarios.js'
 import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
-import {makeHistoricalFigure} from './figura-historica.js';
+import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import {loadSharedCharacter} from './tripo-assets.js';
 import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.js';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
-import {createCentroPresencia} from './centro-presencia.js';
+import {createCentroPresencia} from './centro-presencia.js?v=tripo-walk-1';
 import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';
@@ -145,7 +146,7 @@ async function loadModels() {
 }
 async function start() {
   const [data,models,figureSources]=await Promise.all([loadWorld(),loadModels(),
-    Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null)))]);
+    Promise.all(['hombre','mujer'].map(sex=>loadWalkingSource(sex).catch(()=>loadRiderSource(sex).catch(()=>null))))]);
   const figures={hombre:figureSources[0],mujer:figureSources[1]};
   const roads=data.roads.map(r=>({...r,width:roadWidth(r.kind)}));
   const nav=createNavigation(roads,data.landmarks);

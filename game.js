@@ -15,7 +15,7 @@ import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
 import { createSocialUI } from './social-ui.js?v=mouse-1';
-import { createVisitors } from './visitors.js';
+import { createVisitors } from './visitors.js?v=tripo-walk-1';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');

@@ -37,11 +37,14 @@ export function makeHistoricalFigure(source,choice={}) {
   const up=new T.Vector3(0,1,0),side=new T.Vector3().crossVectors(forward,up).normalize();
   wrapper.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(forward,up,side)).invert();
   wrapper.add(model);root.add(wrapper);root.updateMatrixWorld(true);
+  const walk=source.animations?.find(a=>/walk|camin/i.test(a.name)) || source.animations?.[0];
   const left=findBone(model,'LeftArm'),right=findBone(model,'RightArm');
   const lateral=left && right ? Math.sign(position(left).z-position(right).z)||1 : 1;
   for(const [name,sign] of [['Left',lateral],['Right',-lateral]]) {
-    aim(findBone(model,name+'Arm'),findBone(model,name+'ForeArm'),new T.Vector3(.10,-1,sign*(choice.armSpread??.16)));
-    aim(findBone(model,name+'ForeArm'),findBone(model,name+'Hand'),new T.Vector3(choice.armForward??.14,-1,sign*(choice.forearmSpread??.08)));
+    if(!walk || choice.pose) {
+      aim(findBone(model,name+'Arm'),findBone(model,name+'ForeArm'),new T.Vector3(.10,-1,sign*(choice.armSpread??.16)));
+      aim(findBone(model,name+'ForeArm'),findBone(model,name+'Hand'),new T.Vector3(choice.armForward??.14,-1,sign*(choice.forearmSpread??.08)));
+    }
   }
   root.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(root);
@@ -68,8 +71,20 @@ export function makeHistoricalFigure(source,choice={}) {
       joints.push({bone,axis,base:bone.quaternion.clone(),factor:sign*factor});
     }
   }
+  const mixer=walk?new T.AnimationMixer(model):null;
+  const action=mixer?.clipAction(walk);
+  action?.play();
+  const idle=mixer?.clipAction(walk.clone());
+  idle?.play();
   const turn=new T.Quaternion();
   return {root,update(phase=0,energy=0) {
+    if(action) {
+      action.time=((phase/(Math.PI*2)%1)+1)%1*walk.duration;
+      const weight=Math.max(0,Math.min(1,energy));
+      action.setEffectiveWeight(weight);idle.time=0;idle.setEffectiveWeight(1-weight);
+      mixer.update(0);
+      return;
+    }
     for(const {bone,axis,base,factor} of joints) {
       turn.setFromAxisAngle(axis,Math.sin(phase)*.22*energy*factor);
       bone.quaternion.copy(base).multiply(turn);
