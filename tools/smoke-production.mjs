@@ -36,6 +36,7 @@ try {
   assert.ok(client.includes('race.winner'),'Falta la regla de sortija única');
   const status=await (await get(api,'api/status')).json();
   assert.equal(status.race_revision,'motion-1','NodeLab aún no ejecuta la revisión de carrera');
+  assert.equal(status.delivery,'api-only','NodeLab aún no está en modo API');
   assert.equal(status.mode,'shared');
   const world=await (await get(api,'api/world')).json();
   assert.ok(world.roads.length>=400 && world.landmarks.length>0);

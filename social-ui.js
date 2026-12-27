@@ -1,6 +1,5 @@
 import {movementDirection,movementKeys} from './street-movement.js';
 import {altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
-import {sharedGameUrl} from './game-api.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 
 export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onVisitors}) {
@@ -42,12 +41,6 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
     if(status!=='online') {
       const feedback=$('chat-feedback');
       feedback.textContent='No se pudo conectar al juego compartido.';
-      if(location.hostname==='asosab.github.io') {
-        const link=document.createElement('a');
-        link.href=sharedGameUrl;
-        link.textContent=' Abrir el juego en el servidor';
-        feedback.append(link);
-      }
     }
     else $('chat-feedback').textContent='Usá las flechas o WASD para pasear. Elegí calle o Altillo para cambiar de lugar.';
   });
