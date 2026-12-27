@@ -1,4 +1,4 @@
-import {gameApiUrl} from './game-api.js';
+import {gameApiUrl} from './game-api.js?v=shared-2';
 const RINGS = [16];
 const clamp = (n,a,b) => Math.max(a,Math.min(b,n));
 const START_Z = [-2.7,-1.35,0,1.35,2.7];

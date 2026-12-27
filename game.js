@@ -2,13 +2,13 @@ import { appearance } from './appearance.js';
 import * as T from 'three';
 import { clone } from './vendor/utils/SkeletonUtils.js';
 import { createCityIntro } from './city-intro.js';
-import { createRaceClient } from './race-client.js';
+import { createRaceClient } from './race-client.js?v=shared-2';
 import { createRaceControls } from './race-controls.js';
-import { createPlayerProfile } from './player-profile.js';
+import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider } from './mounted-rider.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js';
+import { createSocialUI } from './social-ui.js?v=shared-2';
 import { createVisitors } from './visitors.js';
 
 const $ = id => document.getElementById(id);

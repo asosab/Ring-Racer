@@ -1,4 +1,4 @@
-import {gameApiUrl} from './game-api.js';
+import {gameApiUrl} from './game-api.js?v=shared-2';
 import {appearance} from './appearance.js';
 
 export function createPlayerProfile() {

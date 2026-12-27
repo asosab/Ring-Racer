@@ -1,4 +1,4 @@
-import {createSocialRoom} from './social-client.js';
+import {createSocialRoom} from './social-client.js?v=shared-2';
 
 export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onVisitors}) {
   const $=id=>document.getElementById(id);

@@ -1,4 +1,4 @@
-import {gameApiUrl} from './game-api.js';
+import {gameApiUrl} from './game-api.js?v=shared-2';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
@@ -6,11 +6,11 @@ import {createCentroEscenarios,createFacadeLayout} from './centro-escenarios.js'
 import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider} from './mounted-rider.js';
-import {createPlayerProfile} from './player-profile.js';
-import {createSocialRoom} from './social-client.js';
+import {createPlayerProfile} from './player-profile.js?v=shared-2';
+import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js';
 import {createCentroCamera} from './centro-camara.js';
-import {createRelayClient} from './relay-client.js';
+import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo} from './centro-modelos.js';
 
 const $=id=>document.getElementById(id);

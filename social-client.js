@@ -1,4 +1,4 @@
-import {gameApiUrl} from './game-api.js';
+import {gameApiUrl} from './game-api.js?v=shared-2';
 export function createSocialRoom(readPresence,onUpdate,onStatus) {
   const id=globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)+Date.now();
   let shared=false, busy=false, timer;

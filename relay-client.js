@@ -1,4 +1,4 @@
-import {gameApiUrl} from './game-api.js';
+import {gameApiUrl} from './game-api.js?v=shared-2';
 export function createRelayClient(onUpdate,onConnection) {
   let race=null,player='',watch=null,busy=false,stopped=false,lastAction=0,lastKey='',version=0;
   const post=async(path,data)=>{
