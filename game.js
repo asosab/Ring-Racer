@@ -10,12 +10,12 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.js';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-2';
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
-import { createSocialUI } from './social-ui.js?v=mouse-1';
-import { createVisitors } from './visitors.js?v=tripo-walk-1';
+import { createSocialUI } from './social-ui.js?v=balcon-2';
+import { createVisitors } from './visitors.js?v=balcon-2';
 
 const $ = id => document.getElementById(id);
 const canvas = $('scene');
@@ -173,7 +173,7 @@ function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
 }
 // Casa Arenales: the raised street gallery sits under the continuous tiled roof.
 function altilloBeni() {
-  const p=group(scene); p.position.set(0,ALTILLO_RISE,-8.55);
+  const p=group(scene); p.position.set(0,ALTILLO_RISE,-10.85);
   p.userData.dynamicScene=true;
   box(p,plaster,0,1.92,-1.05,17,2.55,4.9);
   box(p,0xb9a38a,0,.39,2.45,17,.76,2.1);
@@ -202,6 +202,7 @@ function altilloBeni() {
 const altilloFallback=altilloBeni();
 const altilloBase=createAltilloBase();
 altilloBase.position.z=-8.55;altilloBase.userData.dynamicScene=true;scene.add(altilloBase);
+loadTripo('altillo-baranda-tripo').then(g=>addAltilloTripoRails(altilloBase,g.scene)).catch(()=>{});
 house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
 house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
 house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
@@ -518,7 +519,7 @@ const social=createSocialUI({profile,isRacing:()=>state.running,getAppearance:()
   getRacePlayer:()=>ownId,onVisitors:visitors.update});
 let lookYaw=0,lookPitch=0;
 const mouseLook=createMouseLook(canvas,{
-  enabled:()=>!intro && !state.running && !watched && view==='street' && !document.querySelector('dialog[open]'),
+  enabled:()=>!intro && !state.running && !watched && !document.querySelector('dialog[open]'),
   onMove:(dx,dy)=>{lookYaw=(lookYaw+dx*.0025)%(Math.PI*2);lookPitch=Math.max(-.9,Math.min(.9,lookPitch-dy*.0025));},
   onChange:locked=>{$('mouse-hint').textContent=locked?'Ratón activo · Esc para liberar':'Clic en la escena para mirar con el ratón · WASD para moverse';}
 });
@@ -748,7 +749,8 @@ function frame(now) {
     return;
   }
   if(state.running || watched || view!=="street" || document.querySelector("dialog[open]")) mouseLook.release();
-  social.updateMovement(dt,view==="street"?lookYaw:0);
+  social.updateMovement(dt,lookYaw);
+  view=social.visitor.area;
   document.querySelector('.stage-tag').textContent='● CALLE BENI · RECREACIÓN';
   if($('start').disabled && state.phase==='idle') {
     $('start').disabled=false;
@@ -836,10 +838,9 @@ function frame(now) {
     camera.lookAt(focus,1.5,0);
   } else {
     const v=social.visitor;
-    const orbit=streetView(v.area==='balcony'?0:lookYaw,v.area==='balcony'?0:lookPitch);
-    camera.position.set(v.x+orbit.position.x,v.area==='balcony'?3.25+ALTILLO_RISE:2.9,v.area==='balcony'?-5.4:v.z+orbit.position.z);
-    if(v.area==='balcony') camera.lookAt(v.x+2.5,1.55,-2);
-    else camera.lookAt(v.x+orbit.target.x,orbit.targetY,v.z+orbit.target.z);
+    const orbit=streetView(lookYaw,lookPitch);
+    camera.position.set(v.x+orbit.position.x,2.9+(v.y||0),v.z+orbit.position.z);
+    camera.lookAt(v.x+orbit.target.x,orbit.targetY+(v.y||0),v.z+orbit.target.z);
   }
   // Move from the landing point to the visitor's normal street view.
   if(!state.running && !observed && view==='street' && introTime>=8.5 && introTime<10.5) {

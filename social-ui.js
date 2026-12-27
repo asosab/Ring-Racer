@@ -1,10 +1,11 @@
 import {movementDirection,movementKeys} from './street-movement.js';
+import {altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-2';
 import {sharedGameUrl} from './game-api.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 
 export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onVisitors}) {
   const $=id=>document.getElementById(id);
-  const visitor={x:-6,z:-3.9,area:'street'};
+  const visitor={x:-6,z:-3.9,y:0,area:'street'};
   const keys=new Set();
   const nameField=$('social-name'), riderName=$('rider-name');
   let name=profile?.value.name || 'Visitante';
@@ -67,18 +68,20 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
     for(const event of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(event,()=>keys.delete(code));
   }
   function setArea(area) {
-    if(visitor.area===area) return;
-    visitor.area=area;
-    if(area==='balcony') {visitor.x=Math.max(-5,Math.min(5,visitor.x));visitor.z=-5.85;}
-    else visitor.z=-3.9;
+    if(area==='balcony') [visitor.x,visitor.z]=altilloWorld(-8.2,3.4);
+    else [visitor.x,visitor.z]=altilloWorld(-8.2,4.3);
+    visitor.y=altilloHeight(visitor.x,visitor.z);
+    visitor.area=visitor.y>0?'balcony':'street';
     room.refresh();
   }
   function updateMovement(dt,yaw=0) {
     if(isRacing() || document.querySelector('dialog[open]')) {keys.clear();return;}
     const {x:dx,z:dz}=movementDirection(keys,yaw);
     const step=Math.min(dt,.05)*3;
-    visitor.x=Math.max(visitor.area==='balcony'?-5:-30,Math.min(visitor.area==='balcony'?5:30,visitor.x+dx*step));
-    if(visitor.area==='street') visitor.z=Math.max(-4.5,Math.min(4.5,visitor.z+dz*step));
+    [visitor.x,visitor.z]=moveAltillo(visitor.x,visitor.z,dx*step,dz*step,'game',
+      (x,z)=>x>=-30 && x<=30 && z>=-4.5 && z<=4.5);
+    visitor.y=altilloHeight(visitor.x,visitor.z);
+    visitor.area=visitor.y>0?'balcony':'street';
   }
   return {visitor,updateMovement,setArea,get name(){return name;}};
 }

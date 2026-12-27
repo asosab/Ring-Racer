@@ -9,7 +9,7 @@ import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
 import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.js';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-2';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js?v=tripo-walk-1';
@@ -50,10 +50,10 @@ function roadsMesh(roads) {
 }
 
 // Interpretación de la casona y su corredor exterior, junto a la calle Beni.
-function altillo(x,z,source) {
+function altillo(x,z,source,rail) {
   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=-Math.PI/2;scene.add(root);
-  root.add(createAltilloBase());
-  const fallback=new T.Group();fallback.position.y=ALTILLO_RISE;root.add(fallback);
+  const base=createAltilloBase();root.add(base);addAltilloTripoRails(base,rail);
+  const fallback=new T.Group();fallback.position.set(0,ALTILLO_RISE,-2.3);root.add(fallback);
   const mats=new Map();
   function box(color,x,y,z,w,h,d) {
     if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));
@@ -87,7 +87,7 @@ function altillo(x,z,source) {
   box(0x84462e,0,4.47,0,18,.18,.24);
   mergeRigidParts(fallback);
   const model=source && fitBuilding(source,{width:17.5,depth:7.6,height:4.55,yaw:source.userData.frontYaw??-Math.PI/2});
-  if(model) {model.position.y+=ALTILLO_RISE;root.add(model);fallback.visible=false;}
+  if(model) {model.position.y+=ALTILLO_RISE;model.position.z-=2.3;root.add(model);fallback.visible=false;}
 }
 function sortijaMarker() {
   const group=new T.Group();scene.add(group);
@@ -141,6 +141,7 @@ async function loadModels() {
   }
   if(models.altillo) models.altillo.userData.frontYaw=Math.PI;
   if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
+  try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
   if(models.facade) models.facade=orientFacade(models.facade);
   return models;
 }
@@ -152,7 +153,7 @@ async function start() {
   const nav=createNavigation(roads,data.landmarks);
   const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace]});
   const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models});
-  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo);sortijaMarker();
+  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo,models.rail);sortijaMarker();
   const profile=createPlayerProfile();
   const actor=new T.Group();scene.add(actor);
   let horse,rider,animator,tripoHorse=null,horseId='';
@@ -180,14 +181,14 @@ async function start() {
     if(i===0) {
       loadSharedCharacter('mamanuela').then(g=>{
         const figure=fitTripo(g,{height:1.72,yaw:-Math.PI/2});
-        figure.root.position.set(-2.5,ALTILLO_FLOOR,z);scene.add(figure.root);
+        figure.root.position.set(-1.5,ALTILLO_FLOOR,z);scene.add(figure.root);
       }).catch(()=>{});
       continue;
     }
     const sex=i===1?'hombre':'mujer';
     const figure=makeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
     if(!figure) continue;
-    figure.root.position.set(-2.5,ALTILLO_FLOOR,z);figure.root.rotation.y=Math.PI;
+    figure.root.position.set(-1.5,ALTILLO_FLOOR,z);figure.root.rotation.y=Math.PI;
     scene.add(figure.root);
   }
   const walker=new T.Group(),walkerFallback=new T.Group();scene.add(walker);walker.add(walkerFallback);
@@ -239,14 +240,14 @@ async function start() {
   }
   for(const field of Object.values(fields))field.addEventListener('change',updateProfile);
   let messagesKey='';
-  const room=createSocialRoom(()=>({area:'centro',x,z,y:balcony?ALTILLO_FLOOR:0,yaw,mounted,name:profile.value.name,
+  const room=createSocialRoom(()=>({area:'centro',x,z,y:altilloHeight(x,z,'centro'),yaw,mounted,name:profile.value.name,
     appearance:profile.value.appearance,riding:relayRace?.phase==='running',
     race_player:relayRace?.phase==='running'?relayId:''}), (data,id)=>{
       remoteVisitors=data.visitors.filter(v=>v.id!==id).map(v=>{
         if(v.area==='centro')return {...v,riding:v.mounted};
         // La escena de sortija usa X hacia el frente y Z hacia la calle.
         if(v.riding)return null;
-        return {...v,x:-9-v.z,z:v.x+7,y:v.area==='balcony'?ALTILLO_FLOOR:0,yaw:Math.PI/2,riding:false};
+        return {...v,x:-7.55-v.z,z:v.x+7,y:v.y||0,yaw:Math.PI/2,riding:false};
       }).filter(Boolean);
       const signature=data.messages.map(m=>m.id).join(',');
       if(signature!==messagesKey) {
@@ -323,13 +324,16 @@ async function start() {
   }
   $('mount').onclick=()=>{
     if(relayRace?.phase==='running')return;
-    if(balcony) {balcony=false;x=-8;z=0;$('balcony').textContent='Subir al Altillo';setMounted(true);}
+    if(balcony) return;
     else setMounted(!mounted);
   };
   $('balcony').onclick=()=>{
     if(relayRace?.phase==='running')return;
-    if(balcony) {balcony=false;x=-8;z=0;$('balcony').textContent='Subir al Altillo';}
-    else {balcony=true;setMounted(false);x=-2.5;z=7;yaw=Math.PI/2;$('balcony').textContent='Bajar a la calle';}
+    if(balcony) {[x,z]=altilloWorld(-8.2,4.3,'centro');}
+    else {setMounted(false);[x,z]=altilloWorld(-8.2,3.4,'centro');}
+    balcony=altilloHeight(x,z,'centro')>0;
+    $('balcony').textContent=balcony?'Ir a la calle':'Ir al acceso del Altillo';
+    yaw=Math.PI;
     cameraControls.setYaw(yaw);
   };
   $('travel').onclick=()=>{
@@ -363,19 +367,16 @@ async function start() {
       const dz=(Math.sin(heading)*forward+Math.cos(heading)*right)/length;
       const step=(mounted?5.2:2.8)*dt;
       if(dx || dz) yaw=Math.atan2(dz,dx);
-      if(balcony) {
-        z=Math.max(-1,Math.min(15,z+dz*step));
-      } else {
-        const [nx,nz]=nav.move(x,z,dx*step,dz*step);
-        x=nx;z=nz;
-      }
+      [x,z]=moveAltillo(x,z,dx*step,dz*step,'centro',nav.allowed,!mounted);
     }
+    balcony=altilloHeight(x,z,'centro')>0;
+    $('balcony').textContent=balcony?'Ir a la calle':'Ir al acceso del Altillo';
     wasRacing=ridingRace;
     const blend=1-Math.exp(-dt*12);
     if(ridingRace) {displayX+=(x-displayX)*blend;displayZ+=(z-displayZ)*blend;}
     else {displayX=x;displayZ=z;}
     actor.visible=mounted;walker.visible=!mounted;
-    const y=balcony?ALTILLO_FLOOR:0;
+    const y=altilloHeight(x,z,'centro');
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
     const moving=!!(team || keys.size);

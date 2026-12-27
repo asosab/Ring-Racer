@@ -3,7 +3,7 @@ import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
 import * as T from 'three';
 import {colors} from './appearance.js';
 import {mergeRigidParts} from './rigid-parts.js';
-import {ALTILLO_FLOOR} from './altillo-historico.js';
+import {ALTILLO_FLOOR} from './altillo-historico.js?v=balcon-2';
 
 const sphere=new T.SphereGeometry(1,8,6), cylinder=new T.CylinderGeometry(1,1,1,8);
 const materials=new Map();
@@ -60,10 +60,10 @@ export function createVisitors(scene,container) {
     const active=new Set(), labelKeys=new Set();
     const list=visitors.filter(p=>p.id!==self).flatMap(p=>{
       if(p.area!=='centro')return [p];
-      const x=p.z-7,z=-9-p.x;
-      if(x < -30 || x > 30 || z < -6.5 || z > 4.5)return [];
+      const x=p.z-7,z=-7.55-p.x;
+      if(x < -30 || x > 30 || z < -7.2 || z > 4.5)return [];
       const balcony=(p.y||0)>.5;
-      return [{...p,x,z:balcony?-5.85:z,area:balcony?'balcony':'street',riding:false}];
+      return [{...p,x,z,area:balcony?'balcony':'street',riding:false}];
     });
     if(!racing) list.push({...local,id:self || 'local',name:local.name,appearance:local.appearance});
     const racingIds=new Set(racers.map(p=>p.id));
@@ -78,9 +78,9 @@ export function createVisitors(scene,container) {
         const walker=makeHistoricalFigure(source,p.appearance);
         const mesh=walker?.root||figure(p.appearance);mesh.userData.walking=!!walker;
         scene.add(mesh);entry={mesh,look,walker,lastX:p.x,lastZ:p.z,activeUntil:0};people.set(p.id,entry);
-        mesh.position.set(p.x,p.area==='balcony'?ALTILLO_FLOOR:.12,p.z);
+        mesh.position.set(p.x,p.y??(p.area==='balcony'?ALTILLO_FLOOR:0),p.z);
       }
-      const y=p.area==='balcony'?ALTILLO_FLOOR:.12, t=p.id===(self || 'local')?1:1-Math.exp(-dt*7);
+      const y=p.y??(p.area==='balcony'?ALTILLO_FLOOR:0), t=p.id===(self || 'local')?1:1-Math.exp(-dt*7);
       entry.mesh.position.lerp(new T.Vector3(p.x,y,p.z),t);
       const dx=p.x-entry.lastX,dz=p.z-entry.lastZ;
       if(Math.hypot(dx,dz)>.001) {entry.activeUntil=elapsed+.18;entry.mesh.rotation.y=entry.walker?-Math.atan2(dz,dx):Math.PI/2;}
