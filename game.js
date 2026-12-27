@@ -9,6 +9,7 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.js';
 import {bakeHistoricalFigure} from './figura-historica.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
@@ -171,7 +172,7 @@ function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
 }
 // Casa Arenales: the raised street gallery sits under the continuous tiled roof.
 function altilloBeni() {
-  const p=group(scene); p.position.set(0,0,-8.55);
+  const p=group(scene); p.position.set(0,ALTILLO_RISE,-8.55);
   p.userData.dynamicScene=true;
   box(p,plaster,0,1.92,-1.05,17,2.55,4.9);
   box(p,0xb9a38a,0,.39,2.45,17,.76,2.1);
@@ -198,6 +199,8 @@ function altilloBeni() {
   return p;
 }
 const altilloFallback=altilloBeni();
+const altilloBase=createAltilloBase();
+altilloBase.position.z=-8.55;altilloBase.userData.dynamicScene=true;scene.add(altilloBase);
 house(-16, -8.8, 13, 4.5, 3.4, 0xd0ad85);
 house(-30, -8.7, 13, 4.4, 3.7, 0xe3c399);
 house(16, -8.8, 13, 4.5, 3.8, 0xe3bd93);
@@ -212,9 +215,11 @@ function replaceBuilding(fallback,source,dimensions) {
   placement.position.copy(fallback.position);placement.quaternion.copy(fallback.quaternion);
   placement.add(model);fallback.visible=false;
 }
-loadTripo('altillo-historico-tripo').then(g=>{
+loadTripo('altillo-fachada-tripo').then(g=>{
+  replaceBuilding(altilloFallback,g.scene,{width:17.5,depth:7.6,height:4.55,yaw:Math.PI});
+}).catch(()=>loadTripo('altillo-historico-tripo').then(g=>{
   replaceBuilding(altilloFallback,g.scene,{width:17,depth:7.6,height:4.55});
-}).catch(()=>{});
+})).catch(()=>{});
 loadTripo('casa-crucena-tripo').then(g=>{
   for(const house of historicHouses) replaceBuilding(house.fallback,g.scene,house);
 }).catch(()=>{});
@@ -263,18 +268,19 @@ for (let i = 0; i < 40; i++) {
   }
 }
 // The gallery faces the street where the sortija takes place.
-person(-3.4, -5.85, 0, .84);
-person(-1.7, -5.85, 3, .84);
-person(.2, -5.85, 6, .84);
-person(2.1, -5.85, 9, .84);
+person(-3.4, -5.85, 0, ALTILLO_FLOOR);
+person(-1.7, -5.85, 3, ALTILLO_FLOOR);
+person(.2, -5.85, 6, ALTILLO_FLOOR);
+person(2.1, -5.85, 9, ALTILLO_FLOOR);
 // The prize waits on the raised gallery overlooking the race.
-box(scene,wood,5.65,1.48,-5.9,1.0,.10,.56);
-for(const x of [5.25,6.05]) box(scene,darkWood,x,1.14,-5.9,.09,.65,.42);
-mesh(scene,new T.CylinderGeometry(.16,.18,.06,14),0xc89340,5.65,1.57,-5.9);
-rod(scene,0xc89340,[5.65,1.6,-5.9],[5.65,1.78,-5.9],.05);
-mesh(scene,new T.CylinderGeometry(.17,.09,.22,14),0xe4ad48,5.65,1.87,-5.9);
-for(const x of [5.45,5.85]) mesh(scene,new T.TorusGeometry(.08,.018,7,14),0xc89340,x,1.89,-5.9);
-const prizeWinner=person(4.1,-5.85,12,.84);
+const prizeDisplay=group(scene);prizeDisplay.position.y=ALTILLO_RISE;
+box(prizeDisplay,wood,5.65,1.48,-5.9,1.0,.10,.56);
+for(const x of [5.25,6.05]) box(prizeDisplay,darkWood,x,1.14,-5.9,.09,.65,.42);
+mesh(prizeDisplay,new T.CylinderGeometry(.16,.18,.06,14),0xc89340,5.65,1.57,-5.9);
+rod(prizeDisplay,0xc89340,[5.65,1.6,-5.9],[5.65,1.78,-5.9],.05);
+mesh(prizeDisplay,new T.CylinderGeometry(.17,.09,.22,14),0xe4ad48,5.65,1.87,-5.9);
+for(const x of [5.45,5.85]) mesh(prizeDisplay,new T.TorusGeometry(.08,.018,7,14),0xc89340,x,1.89,-5.9);
+const prizeWinner=person(4.1,-5.85,12,ALTILLO_FLOOR);
 prizeWinner.visible=false;
 Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null))).then(sources=>{
   const templates={};
@@ -284,6 +290,17 @@ Promise.all(['hombre','mujer'].map(sex=>loadRiderSource(sex).catch(()=>null))).t
   for(const person of people) {
     if(person.userData.sharedCharacter) {
       const id=person.userData.sharedCharacter;
+      if(id==='papa-noel') {
+        loadTripo('papa-noel-camba-rig').then(g=>{
+          const posed=bakeHistoricalFigure(g.scene,{sex:'hombre',accent:false,armSpread:.4,forearmSpread:.18,armForward:.24});
+          if(!posed) return;
+          person.clear();posed.rotation.y=-Math.PI/2;person.add(posed);
+        }).catch(()=>loadSharedCharacter(id).then(g=>{
+          const figure=fitTripo(g,{height:1.72});
+          person.clear();const facing=group(person);facing.rotation.y=-Math.PI/2;facing.add(figure.root);
+        }).catch(()=>{}));
+        continue;
+      }
       loadSharedCharacter(id).then(g=>{
         const figure=fitTripo(g,{height:1.72});
         const facing=group(person);facing.rotation.y=-Math.PI/2;
@@ -692,7 +709,7 @@ function animateMount(mount,mixer,rider,dt,energy) {
   mount.rotation.z=Math.sin(phase-.6)*.035*energy;
   rider.animate(phase,energy);
 }
-const balconyPoints=[[-3.4,2.65,-5.85],[2.1,2.65,-5.85]];
+const balconyPoints=[[-3.4,ALTILLO_FLOOR+1.81,-5.85],[2.1,ALTILLO_FLOOR+1.81,-5.85]];
 function placeLabel(node, point) {
   projected.set(...point).project(camera);
   const visible=projected.z<1 && projected.x>-1 && projected.x<1 && projected.y>-1 && projected.y<1;
@@ -804,14 +821,14 @@ function frame(now) {
     camera.position.set(focus-5.3,2.7,ownZ+.10);
     camera.lookAt(focus+5.5,1.72,ownZ*.78);
   } else if(observed && view==='balcony') {
-    camera.position.set(social.visitor.x-3.5,3.1,-5.4);
+    camera.position.set(social.visitor.x-3.5,3.1+ALTILLO_RISE,-5.4);
     camera.lookAt(focus,1.35,0);
   } else if(observed) {
     camera.position.set(social.visitor.x-3.5,2.6,social.visitor.z+.5);
     camera.lookAt(focus,1.5,0);
   } else {
     const v=social.visitor;
-    camera.position.set(v.x+streetCamera.positionX,v.area==='balcony'?3.25:2.9,v.area==='balcony'?-5.4:v.z+streetCamera.positionZ);
+    camera.position.set(v.x+streetCamera.positionX,v.area==='balcony'?3.25+ALTILLO_RISE:2.9,v.area==='balcony'?-5.4:v.z+streetCamera.positionZ);
     camera.lookAt(v.x+streetCamera.targetX,1.55,v.area==='balcony'?-2:v.z+streetCamera.targetZ);
   }
   // Move from the landing point to the visitor's normal street view.

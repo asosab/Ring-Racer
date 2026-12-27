@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {clone} from './vendor/utils/SkeletonUtils.js';
 import {sharedCharacters,loadSharedCharacter,tripoLoader} from './tripo-assets.js';
+import {makeHistoricalFigure} from './figura-historica.js';
 
 const canvases=[...document.querySelectorAll('.view canvas')];
 const renderers=canvases.map(canvas=>{
@@ -37,12 +38,19 @@ async function show() {
   const token=++request, name=select.value;
   save.disabled=true;status.textContent='Cargando modelo…';
   try {
-    if(!cache.has(name)) cache.set(name,sharedCharacters[name]
+    if(!cache.has(name)) cache.set(name,name==='papa-noel'
+      ?loader.loadAsync('./assets/papa-noel-camba-rig.glb'):sharedCharacters[name]
       ?loadSharedCharacter(name):loader.loadAsync(name==='mujer'?'./assets/mamanuela-camba-rig.glb':
         name==='mujer-anterior'?'./assets/jinete-mujer-historica.glb':'./assets/jinete-hombre-historico.glb'));
     const gltf=await cache.get(name);
     if(token!==request)return;
-    draw(gltf.scene);save.disabled=false;status.textContent='Modelo Tripo · Pose de referencia';
+    if(name==='papa-noel') {
+      const figure=makeHistoricalFigure(gltf.scene,{accent:false,armSpread:.4,forearmSpread:.18,armForward:.24});
+      if(!figure) throw new Error('Pose no disponible');
+      figure.root.rotation.y=-Math.PI/2;
+      draw(figure.root);
+    } else draw(gltf.scene);
+    save.disabled=false;status.textContent='Modelo Tripo · Pose de referencia';
   } catch {if(token===request)status.textContent='No se pudo cargar el modelo.';cache.delete(name);}
 }
 select.addEventListener('change',show);

@@ -17,7 +17,9 @@ Las fotografías se consultaron para orientar el trabajo en Tripo Studio. No se 
 
 | Archivo | Uso |
 | --- | --- |
-| `assets/altillo-historico-tripo.glb` | Casona del Altillo en el centro y en la sortija |
+| `assets/altillo-fachada-tripo.glb` | Casona del Altillo en el centro y en la sortija |
+| `assets/altillo-historico-tripo.glb` | Respaldo de la casona |
+| `assets/papa-noel-camba-rig.glb` | Papá Noel con esqueleto para ajustar la postura |
 | `assets/casa-crucena-tripo.glb` | Fachadas tradicionales de las calles |
 | `assets/jinete-hombre-historico.glb` | Jinete, visitante y público con camisa blanca y sombrero |
 | `assets/jinete-mujer-historica.glb` | Jinete, visitante y público con tipoy |
@@ -26,6 +28,8 @@ Las fotografías se consultaron para orientar el trabajo en Tripo Studio. No se 
 Las primeras conversiones de fotografía a modelo se hicieron en Tripo. Las fachadas resultantes perdieron partes del techo o incorporaron elementos de la calle. Para las versiones usadas en el juego se generaron nuevas casonas a partir de descripciones de las fotografías y de la fuente municipal. Los personajes del juego se generaron en pose neutra con la vestimenta de referencia y se riggearon en Tripo con el esqueleto Mixamo. El modelo independiente del sombrero proviene de la fotografía de Wikimedia Commons.
 
 El Altillo se ajusta al espacio disponible en la escena. Las casas se reutilizan con instancias en el centro. Los espectadores de la sortija usan poses congeladas de los modelos riggeados para compartir geometría. Los jinetes conservan el ajuste de manos y piernas a la montura. Si un modelo no carga, se mantiene la representación de respaldo.
+
+La fachada actual se generó en Tripo a partir de las dos fotografías proporcionadas. La escena añade una base de 1,72 m con una escalera lateral para elevar el corredor. La reconstrucción es aproximada. Papá Noel se riggeó en Tripo y se muestra con los brazos más próximos al cuerpo.
 
 ## Modelos compartidos
 

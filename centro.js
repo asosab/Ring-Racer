@@ -8,6 +8,7 @@ import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
 import {makeHistoricalFigure} from './figura-historica.js';
 import {loadSharedCharacter} from './tripo-assets.js';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase} from './altillo-historico.js';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js';
@@ -50,7 +51,8 @@ function roadsMesh(roads) {
 // Interpretación de la casona y su corredor exterior, junto a la calle Beni.
 function altillo(x,z,source) {
   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=-Math.PI/2;scene.add(root);
-  const fallback=new T.Group();root.add(fallback);
+  root.add(createAltilloBase());
+  const fallback=new T.Group();fallback.position.y=ALTILLO_RISE;root.add(fallback);
   const mats=new Map();
   function box(color,x,y,z,w,h,d) {
     if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));
@@ -83,8 +85,8 @@ function altillo(x,z,source) {
   }
   box(0x84462e,0,4.47,0,18,.18,.24);
   mergeRigidParts(fallback);
-  const model=source && fitBuilding(source,{width:17.5,depth:7.6,height:4.55});
-  if(model) {root.add(model);fallback.visible=false;}
+  const model=source && fitBuilding(source,{width:17.5,depth:7.6,height:4.55,yaw:source.userData.frontYaw??-Math.PI/2});
+  if(model) {model.position.y+=ALTILLO_RISE;root.add(model);fallback.visible=false;}
 }
 function sortijaMarker() {
   const group=new T.Group();scene.add(group);
@@ -133,9 +135,11 @@ async function loadWorld() {
 }
 async function loadModels() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models={};
-  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-historico-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
+  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-fachada-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
+  if(models.altillo) models.altillo.userData.frontYaw=Math.PI;
+  if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   if(models.facade) models.facade=orientFacade(models.facade);
   return models;
 }
@@ -175,14 +179,14 @@ async function start() {
     if(i===0) {
       loadSharedCharacter('mamanuela').then(g=>{
         const figure=fitTripo(g,{height:1.72,yaw:-Math.PI/2});
-        figure.root.position.set(-2.5,.84,z);scene.add(figure.root);
+        figure.root.position.set(-2.5,ALTILLO_FLOOR,z);scene.add(figure.root);
       }).catch(()=>{});
       continue;
     }
     const sex=i===1?'hombre':'mujer';
     const figure=makeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
     if(!figure) continue;
-    figure.root.position.set(-2.5,.84,z);figure.root.rotation.y=Math.PI;
+    figure.root.position.set(-2.5,ALTILLO_FLOOR,z);figure.root.rotation.y=Math.PI;
     scene.add(figure.root);
   }
   const walker=new T.Group(),walkerFallback=new T.Group();scene.add(walker);walker.add(walkerFallback);
@@ -234,14 +238,14 @@ async function start() {
   }
   for(const field of Object.values(fields))field.addEventListener('change',updateProfile);
   let messagesKey='';
-  const room=createSocialRoom(()=>({area:'centro',x,z,y:balcony?.84:0,yaw,mounted,name:profile.value.name,
+  const room=createSocialRoom(()=>({area:'centro',x,z,y:balcony?ALTILLO_FLOOR:0,yaw,mounted,name:profile.value.name,
     appearance:profile.value.appearance,riding:relayRace?.phase==='running',
     race_player:relayRace?.phase==='running'?relayId:''}), (data,id)=>{
       remoteVisitors=data.visitors.filter(v=>v.id!==id).map(v=>{
         if(v.area==='centro')return {...v,riding:v.mounted};
         // La escena de sortija usa X hacia el frente y Z hacia la calle.
         if(v.riding)return null;
-        return {...v,x:-9-v.z,z:v.x+7,y:v.area==='balcony'?.84:0,yaw:Math.PI/2,riding:false};
+        return {...v,x:-9-v.z,z:v.x+7,y:v.area==='balcony'?ALTILLO_FLOOR:0,yaw:Math.PI/2,riding:false};
       }).filter(Boolean);
       const signature=data.messages.map(m=>m.id).join(',');
       if(signature!==messagesKey) {
@@ -364,7 +368,7 @@ async function start() {
     if(ridingRace) {displayX+=(x-displayX)*blend;displayZ+=(z-displayZ)*blend;}
     else {displayX=x;displayZ=z;}
     actor.visible=mounted;walker.visible=!mounted;
-    const y=balcony?.84:0;
+    const y=balcony?ALTILLO_FLOOR:0;
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
     const moving=!!(team || keys.has('forward') || keys.has('back'));

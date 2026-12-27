@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {colors} from './appearance.js';
 import {mergeRigidParts} from './rigid-parts.js';
+import {ALTILLO_FLOOR} from './altillo-historico.js';
 
 const sphere=new T.SphereGeometry(1,8,6), cylinder=new T.CylinderGeometry(1,1,1,8);
 const materials=new Map();
@@ -69,9 +70,9 @@ export function createVisitors(scene,container) {
       if(!entry || entry.look!==look) {
         if(entry) removeFigure(entry.mesh);
         const mesh=figure(p.appearance);scene.add(mesh); entry={mesh,look};people.set(p.id,entry);
-        mesh.position.set(p.x,p.area==='balcony'?.84:.12,p.z);
+        mesh.position.set(p.x,p.area==='balcony'?ALTILLO_FLOOR:.12,p.z);
       }
-      const y=p.area==='balcony'?.84:.12, t=p.id===(self || 'local')?1:1-Math.exp(-dt*7);
+      const y=p.area==='balcony'?ALTILLO_FLOOR:.12, t=p.id===(self || 'local')?1:1-Math.exp(-dt*7);
       entry.mesh.position.lerp(new T.Vector3(p.x,y,p.z),t);
       entry.mesh.rotation.y=Math.PI/2;
       labelKeys.add('v'+p.id); label('v'+p.id,p.name,entry.mesh.position.x,y+1.98,entry.mesh.position.z,camera,p.id===self);

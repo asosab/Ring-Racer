@@ -40,8 +40,8 @@ export function makeHistoricalFigure(source,choice={}) {
   const left=findBone(model,'LeftArm'),right=findBone(model,'RightArm');
   const lateral=left && right ? Math.sign(position(left).z-position(right).z)||1 : 1;
   for(const [name,sign] of [['Left',lateral],['Right',-lateral]]) {
-    aim(findBone(model,name+'Arm'),findBone(model,name+'ForeArm'),new T.Vector3(.10,-1,sign*.16));
-    aim(findBone(model,name+'ForeArm'),findBone(model,name+'Hand'),new T.Vector3(.14,-1,sign*.08));
+    aim(findBone(model,name+'Arm'),findBone(model,name+'ForeArm'),new T.Vector3(.10,-1,sign*(choice.armSpread??.16)));
+    aim(findBone(model,name+'ForeArm'),findBone(model,name+'Hand'),new T.Vector3(choice.armForward??.14,-1,sign*(choice.forearmSpread??.08)));
   }
   root.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(root);
@@ -53,10 +53,12 @@ export function makeHistoricalFigure(source,choice={}) {
   wrapper.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   root.updateMatrixWorld(true);
   // Una cinta pequeña conserva el color elegido en el perfil.
-  const accent=new T.Mesh(new T.TorusGeometry(.16,.018,6,24),
-    new T.MeshStandardMaterial({color:colors[look.color],roughness:.9}));
-  accent.userData.figureAccent=true;
-  accent.rotation.x=Math.PI/2;accent.scale.set(.76,1.1,1);accent.position.y=.93;root.add(accent);
+  if(choice.accent!==false) {
+    const accent=new T.Mesh(new T.TorusGeometry(.16,.018,6,24),
+      new T.MeshStandardMaterial({color:colors[look.color],roughness:.9}));
+    accent.userData.figureAccent=true;
+    accent.rotation.x=Math.PI/2;accent.scale.set(.76,1.1,1);accent.position.y=.93;root.add(accent);
+  }
   const joints=[];
   for(const [name,sign] of [['Left',1],['Right',-1]]) {
     for(const [part,factor] of [['UpLeg',1],['Arm',-.65]]) {

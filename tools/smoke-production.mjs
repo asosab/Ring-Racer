@@ -13,8 +13,8 @@ try {
     console.log('OK página',page||'inicio');
   }
   const scene=await (await get(pages,'centro.js')).text();
-  assert.ok(scene.includes('altillo-historico-tripo'),'La escena histórica aún no está publicada');
-  for(const name of ['altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig']) {
+  assert.ok(scene.includes('altillo-fachada-tripo'),'La fachada actualizada aún no está publicada');
+  for(const name of ['altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
     const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo',name);
