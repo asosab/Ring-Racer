@@ -7,6 +7,18 @@ async function get(base,path) {
   assert.equal(response.status,200,path+' respondió '+response.status);
   return response;
 }
+async function firstBytes(base,path,count) {
+  const response=await get(base,path), reader=response.body.getReader();
+  const bytes=[];
+  try {
+    while(bytes.length<count) {
+      const {value,done}=await reader.read();
+      if(done) break;
+      bytes.push(...value.slice(0,count-bytes.length));
+    }
+  } finally {await reader.cancel();}
+  return Uint8Array.from(bytes);
+}
 try {
   for(const page of ['','centro.html']) {
     assert.match(await (await get(pages,page)).text(),/<canvas/i);
@@ -21,12 +33,12 @@ try {
   const altillo=await (await get(pages,'altillo-historico.js')).text();
   assert.ok(altillo.includes('moveAltillo') && altillo.includes('altilloSurface'),'Falta la navegación del balcón');
   for(const name of ['altillo-baranda-tripo','altillo-beni-rectangular-tripo','altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
-    const data=new Uint8Array(await (await get(pages,'assets/'+name+'.glb')).arrayBuffer());
+    const data=await firstBytes(pages,'assets/'+name+'.glb',4);
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo',name);
   }
   for(const name of ['jinete-camba','mamanuela-camba','papa-noel-camba','percy','caballo-criollo']) {
-    const data=new Uint8Array(await (await get(pages,'assets/tripo-personajes/'+name+'.glb')).arrayBuffer());
+    const data=await firstBytes(pages,'assets/tripo-personajes/'+name+'.glb',4);
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo compartido',name);
   }
