@@ -43,7 +43,7 @@ function aimBone(joint, child, target) {
   joint.updateWorldMatrix(false,true);
 }
 
-export function fitModel(source, seat) {
+export function fitModel(source, seat, sex='hombre') {
   const model=clone(source);
   const hips=bone(model,'Hips'), left=bone(model,'LeftUpLeg'), right=bone(model,'RightUpLeg');
   if (!hips || !left || !right) throw new Error('El modelo no tiene el esqueleto esperado');
@@ -61,7 +61,10 @@ export function fitModel(source, seat) {
   const basis=new T.Matrix4().makeBasis(forward,up,lateral);
   const orientation=new T.Quaternion().setFromRotationMatrix(basis).invert();
   const wrapper=new T.Group();
-  const scale=1.65;
+  const bounds=new T.Box3().setFromObject(model);
+  const height=bounds.getSize(new T.Vector3()).y;
+  if (!(height>0)) throw new Error('El modelo no tiene altura válida');
+  const scale=(sex==='mujer'?1.64:1.76)/height;
   const hipPosition=position(hips).applyQuaternion(orientation).multiplyScalar(scale);
   wrapper.quaternion.copy(orientation);
   wrapper.scale.setScalar(scale);
@@ -123,7 +126,7 @@ export function makeMountedRider(seat, initial={}) {
     loadRiderSource(look.sex).then(source=>{
       if (ticket!==generation) return;
       clearFitted();
-      fitted=fitModel(source,seat);
+      fitted=fitModel(source,seat,look.sex);
       if (!fitted) return;
       const sash=new T.Mesh(new T.TorusGeometry(.19,.022,8,24),
         new T.MeshStandardMaterial({color:colors[look.color],roughness:.9}));

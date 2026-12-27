@@ -9,11 +9,11 @@ import { createCityIntro } from './city-intro.js?v=sentinel-1';
 import { createRaceClient } from './race-client.js?v=motion-1';
 import { createRaceControls } from './race-controls.js';
 import { createPlayerProfile } from './player-profile.js?v=shared-2';
-import { makeMountedRider,loadRiderSource } from './mounted-rider.js';
+import { makeMountedRider,loadRiderSource } from './mounted-rider.js?v=character-proportions-1';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
 import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-3';
-import {bakeHistoricalFigure} from './figura-historica.js';
+import {bakeHistoricalFigure} from './figura-historica.js?v=character-proportions-1';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
 import { createSocialUI } from './social-ui.js?v=api-only-1';
@@ -376,11 +376,27 @@ for(const x of [-6,-2,2,6]) {
   const wreath=mesh(scene,new T.TorusGeometry(.27,.075,8,18),0x38643a,x,2.55,-4.96);
   box(scene,0xb93932,x,2.29,-4.91,.17,.13,.08);
 }
+// Los niños tienen cabeza y extremidades propias mientras carga el modelo de Tripo.
+function childSpectator(x,z,height,index) {
+  const p=group(scene); p.userData.dynamicScene=true;
+  p.position.set(x,.16,z); p.rotation.y=Math.PI*.1;
+  const cloth=[0xd3c2a0,0xa95840,0x64716b][index%3], skin=0xb97e55;
+  const body=group(p); body.scale.setScalar(height/1.22);
+  for(const side of [-1,1]) {
+    rod(body,0x51483b,[side*.075,.09,0],[side*.075,.55,0],.055);
+    oval(body,0x593827,side*.075,.065,.035,.065,.055,.11);
+    rod(body,cloth,[side*.13,.85,0],[side*.22,.58,.035],.055);
+    oval(body,skin,side*.22,.56,.035,.045,.055,.045);
+  }
+  oval(body,cloth,0,.70,0,.17,.24,.115);
+  oval(body,skin,0,1.05,0,.17,.17,.16);
+  oval(body,0x493328,0,1.15,-.025,.17,.095,.15);
+  return p;
+}
+const children=[];
 const sparkSources=[-18,-8,4,13].map((x,i)=>{
-  const child=person(x,-4.25,40+i);
-  child.scale.setScalar(.62);
-  const friend=person(x-.75,-4.45,43+i);
-  friend.scale.setScalar(.54);
+  children.push(childSpectator(x,-4.25,1.22,40+i));
+  children.push(childSpectator(x-.75,-4.45,1.10,43+i));
   const hand=[x+.24,1.05,-4.17];
   lightDot(scene,holidayColors[i],...hand,.055);
   const burst=group(scene); burst.userData.dynamicScene=true;
@@ -394,6 +410,15 @@ const sparkSources=[-18,-8,4,13].map((x,i)=>{
   burst.visible=false;
   return {burst,particles};
 });
+loadTripo('nino-espectador').then(source=>{
+  const figure=fitTripo(source,{height:1.22,yaw:0}).root;
+  for(const [i,child] of children.entries()) {
+    child.clear();
+    const copy=figure.clone(true);
+    if(i%2) copy.scale.setScalar(1.10/1.22);
+    child.add(copy);
+  }
+}).catch(()=>{ /* Conserva las figuras infantiles de respaldo. */ });
 function drawSparks(events, time) {
   sparkSources.forEach(({burst,particles},i)=>{
     const event=events.findLast(e=>e.source===i && time-e.at>=0 && time-e.at<.8);

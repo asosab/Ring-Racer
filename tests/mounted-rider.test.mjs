@@ -55,6 +55,17 @@ function findBone(root,name) {
   root.traverse(o=>{if(o.isBone && o.name.replace(/[^a-z0-9]/gi,'').toLowerCase().endsWith('mixamorig'+name.toLowerCase())) found=o;});
   return found;
 }
+
+test('adult figures use consistent standing heights regardless of source size',async()=>{
+  const source=await loadRig('hombre');
+  const heights=['hombre','mujer'].map(sex=>{
+    const figure=makeHistoricalFigure(source,{sex,accent:false});
+    return new T.Box3().setFromObject(figure.root).getSize(new T.Vector3()).y;
+  });
+  assert.ok(Math.abs(heights[0]-1.76)<.001);
+  assert.ok(Math.abs(heights[1]-1.64)<.001);
+  assert.ok(heights[0]>heights[1]);
+});
 for (const sex of ['hombre','mujer']) {
   test('mount '+sex+' on the saddle and animate the spine',async()=>{
     const source=await loadRig(sex);

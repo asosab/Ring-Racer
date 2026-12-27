@@ -51,7 +51,7 @@ export function makeHistoricalFigure(source,choice={}) {
   if(bounds.isEmpty()) return null;
   const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   if(size.y<=0) return null;
-  const scale=1.72/size.y;
+  const scale=(look.sex==='mujer'?1.64:1.76)/size.y;
   wrapper.scale.setScalar(scale);
   wrapper.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   root.updateMatrixWorld(true);
