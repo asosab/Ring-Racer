@@ -12,6 +12,17 @@ try {
     assert.match(await (await get(pages,page)).text(),/<canvas/i);
     console.log('OK página',page||'inicio');
   }
+  const landing=await (await get(pages,'')).text();
+  assert.ok(landing.includes('galeria-altillo') && landing.includes('altillo-vista-1.webp'),'Falta la galería del Altillo');
+  for(const name of ['altillo-vista-1','altillo-vista-2','altillo-referencia-1','altillo-referencia-2']) {
+    const data=new Uint8Array(await (await get(pages,'assets/'+name+'.webp')).arrayBuffer());
+    assert.equal(String.fromCharCode(...data.slice(0,4)),'RIFF',name);
+    assert.equal(String.fromCharCode(...data.slice(8,12)),'WEBP',name);
+    console.log('OK imagen',name);
+  }
+  for(const file of ['altillo-galeria.js','altillo-galeria.css']) {
+    assert.ok((await (await get(pages,file)).text()).length>0,file);
+  }
   const scene=await (await get(pages,'centro.js')).text();
   assert.ok(scene.includes('altillo-fachada-tripo'),'La fachada actualizada aún no está publicada');
   for(const name of ['altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
