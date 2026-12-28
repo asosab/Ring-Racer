@@ -266,7 +266,7 @@ async function start() {
     relayRace=race;relayId=id;watched=watch;
     const status=$('race-status'),button=$('relay-join'),sortijaButton=$('sortija-join');
     if(race) {
-      const mode=race.mode==='sortija'?'Sortija':'Postas';
+      const mode=race.mode==='sortija'?'Sortija':race.mode==='pueblo'?'Carrera por el pueblo':'Postas';
       if(race.mode==='sortija' && id && !navigating &&
         ((race.phase==='waiting' && race.countdown!==null && race.countdown<=5) || ['running','finished'].includes(race.phase))) {
         try {
@@ -278,11 +278,15 @@ async function start() {
       else if(race.phase==='queued')status.textContent=mode+' · turno '+race.queue_position;
       else if(race.phase==='running') {
         const team=race.relay?.teams.find(t=>t.id===id);
-        status.textContent=team?.finished?'Postas · llegaste a la meta':'Postas · tramo '+((team?.legIndex??0)+1)+' de 3';
+        if(race.mode==='pueblo') {
+          const stops=race.relay?.checkpoints||[];
+          const next=stops.find(c=>c.distanceMeters>=(team?.distanceMeters??0));
+          status.textContent=team?.finished?'Llegaste a la meta':'Carrera por el pueblo · Próximo: '+(next?.name||'Altillo Beni');
+        } else status.textContent=team?.finished?'Postas · llegaste a la meta':'Postas · tramo '+((team?.legIndex??0)+1)+' de 3';
       }
       else if(race.phase==='finished') {
         const rank=race.relay?.ranking.indexOf(id);
-        status.textContent='Postas terminadas · puesto '+(rank+1);
+        status.textContent=mode+' terminada · puesto '+(rank+1);
       }
       const selected=race.mode==='sortija'?sortijaButton:button;
       const other=selected===button?sortijaButton:button;
@@ -292,7 +296,7 @@ async function start() {
       other.disabled=true;
     } else {
       status.textContent=watch?.mode==='postas'?'Postas en curso':watch?.mode==='sortija'?'Sortija en curso en el Altillo':'Paseo libre';
-      button.textContent='Anotarme a las postas';button.disabled=!connected;
+      button.textContent='Anotarme a la carrera por el pueblo';button.disabled=!connected;
       sortijaButton.textContent='Anotarme a la sortija';sortijaButton.disabled=!connected;
     }
   },online=>{
@@ -300,7 +304,7 @@ async function start() {
     if(!relayRace) {$('relay-join').disabled=!online;$('sortija-join').disabled=!online;}
   });
   $('relay-join').onclick=async()=>{
-    try {if(relayRace)await relay.leave();else await relay.join(profile.value,'postas');}
+    try {if(relayRace)await relay.leave();else await relay.join(profile.value,'pueblo');}
     catch(e){$('race-status').textContent=e.message;}
   };
   $('sortija-join').onclick=async()=>{
@@ -358,7 +362,9 @@ async function start() {
       if(!wasRacing) {cameraControls.setYaw(heading);displayX=x;displayZ=z;}
       else cameraControls.setYaw(cameraControls.getYaw()+Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw)));
       yaw=heading;balcony=false;setMounted(true);
-      relay.control({steer,throttle:keys.has('back')?.55:1,sprint:keys.has('forward')},now);
+      relay.control(relayRace.mode==='pueblo'
+        ? {steer,throttle:Number(keys.has('forward'))-Number(keys.has('back')),sprint:keys.has('forward')}
+        : {steer,throttle:keys.has('back')?.55:1,sprint:keys.has('forward')},now);
     } else {
       const forward=Number(keys.has('forward'))-Number(keys.has('back'));
       const right=Number(keys.has('right'))-Number(keys.has('left'));
@@ -385,7 +391,7 @@ async function start() {
     const phase=animator.update(dt,mounted&&moving?1:.05);rider.animate(phase,mounted&&moving?1:0);
     tripoHorse?.update(dt,moving?1.8:0);
     cameraControls.update({x:displayX,y,z:displayZ});
-    const active=relayRace?.mode==='postas'?relayRace:watched?.mode==='postas'?watched:null;
+    const active=(relayRace?.mode==='postas'||relayRace?.mode==='pueblo')?relayRace:(watched?.mode==='postas'||watched?.mode==='pueblo')?watched:null;
     const teamIds=new Set(active?.relay?.teams.map(t=>t.id)||[]);
     const others=remoteVisitors.filter(v=>!v.race_player || !teamIds.has(v.race_player));
     if(active?.relay) for(const t of active.relay.teams) {

@@ -16,6 +16,7 @@ from social_room import SocialRoom
 from geografia.almacen import load_catalog, ensure_catalog
 from player_profiles import read_profile, save_profile, normalize
 from relay_room import RelayRoom
+from pueblo_room import PuebloRoom
 
 ROOT = Path(__file__).resolve().parent
 POLICY = json.loads((ROOT / "assets/bot-policy.json").read_text(encoding="utf-8"))
@@ -72,7 +73,7 @@ def player(name, bot=False, appearance=None):
             "throttle": 1.0, "history": deque(maxlen=20), "struck": set(), "control_seq": -1}
 
 def enqueue(name, appearance=None, mode="sortija"):
-    if mode not in ("sortija", "postas"):
+    if mode not in ("sortija", "postas", "pueblo"):
         raise ValueError("Modo de carrera desconocido")
     if not QUEUE or len(QUEUE[-1]["players"]) >= MAX_RIDERS or QUEUE[-1].get("mode", "sortija") != mode:
         QUEUE.append({"id": identifier(), "phase": "queued", "players": [], "deadline": None, "mode": mode})
@@ -153,7 +154,7 @@ def tick():
         QUEUE[0]["phase"] = "waiting"
     if not ACTIVE and QUEUE and now >= QUEUE[0]["deadline"]:
         race = QUEUE.pop(0)
-        if race.get("mode") != "postas" and len(race["players"]) == 1:
+        if race.get("mode") == "sortija" and len(race["players"]) == 1:
             race["players"].extend([make_bot(i) for i in range(4)])
         race["phase"] = "running"
         race["last"] = now
@@ -161,8 +162,8 @@ def tick():
         race["winner"] = None
         race["next_scare"] = now + random.uniform(1.5, 2.8)
         race["effects"] = []
-        if race.get("mode") == "postas":
-            relay = race["relay"] = RelayRoom()
+        if race.get("mode") in ("postas", "pueblo"):
+            relay = race["relay"] = (PuebloRoom() if race["mode"] == "pueblo" else RelayRoom())
             for p in race["players"]:
                 relay.add_team(p["id"], p["name"], appearance=p["appearance"])
             relay.start()
@@ -180,7 +181,7 @@ def tick():
             continue
         dt = min(.1, now - race["last"])
         race["last"] = now
-        if race.get("mode") == "postas":
+        if race.get("mode") in ("postas", "pueblo"):
             race["relay"].tick(dt)
             if race["relay"].phase == "finished":
                 race["phase"] = "finished"
@@ -234,8 +235,8 @@ def loop():
         time.sleep(.03)
 
 def public(race):
-    if race.get("mode") == "postas":
-        return {"id": race["id"], "mode": "postas", "phase": race["phase"],
+    if race.get("mode") in ("postas", "pueblo"):
+        return {"id": race["id"], "mode": race["mode"], "phase": race["phase"],
                 "countdown": max(0, round(race["deadline"] - time.monotonic(), 1)) if race.get("deadline") else None,
                 "queue_position": QUEUE.index(race) + 1 if race in QUEUE else 0,
                 "players": [{k: p[k] for k in ("id", "name", "appearance")} for p in race["players"]],
@@ -281,7 +282,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, sqlite3.Error):
                 return self.reply({"error": "No se pudo cargar el perfil"}, 503)
         if path.path == "/api/status":
-            return self.reply({"mode": "shared", "race_revision": "motion-1"})
+            return self.reply({"mode": "shared", "race_revision": "pueblo-1"})
         if path.path == "/api/world":
             return self.reply(WORLD)
         if path.path == "/api/world/places":
@@ -358,7 +359,7 @@ class Handler(SimpleHTTPRequestHandler):
                     QUEUE.remove(race)
                 return self.reply({"ok": True})
             if path == "/api/action" and race["phase"] == "running":
-                if race.get("mode") == "postas":
+                if race.get("mode") in ("postas", "pueblo"):
                     try:
                         race["relay"].action(pid, data.get("steer", 0), data.get("throttle", 1), data.get("sprint", False))
                     except (TypeError, ValueError):
