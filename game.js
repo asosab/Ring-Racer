@@ -12,7 +12,7 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js?v=character-proportions-1';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=roof-ground-1';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=roof-ground-2';
 import {bakeHistoricalFigure} from './figura-historica.js?v=roof-ground-1';
 import {keepMainComponent,relaxArms} from './single-figure.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
