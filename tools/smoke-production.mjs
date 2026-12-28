@@ -47,7 +47,7 @@ try {
   const client=await (await get(pages,'race-client.js')).text();
   assert.ok(client.includes('race.winner'),'Falta la regla de sortija única');
   const status=await (await get(api,'api/status')).json();
-  assert.equal(status.race_revision,'motion-1','NodeLab aún no ejecuta la revisión de carrera');
+  assert.equal(status.race_revision,'pueblo-1','NodeLab aún no ejecuta la carrera por el pueblo');
   assert.equal(status.delivery,'api-only','NodeLab aún no está en modo API');
   const root=await fetch(api,{signal:AbortSignal.timeout(30000),cache:'no-store'});
   assert.equal(root.status,404,'NodeLab aún sirve una página del juego');
@@ -60,3 +60,4 @@ try {
   console.error('Smoke de producción falló:',error.message);
   process.exitCode=1;
 }
+
