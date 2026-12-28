@@ -38,6 +38,12 @@ El servidor usa SQLite de forma predeterminada. Con MongoDB configurado mediante
 
 La presentación comienza con una imagen real de Sentinel-2 del 3 de septiembre de 2026. Contains modified Copernicus Sentinel data 2026. Al acercarse, pasa a la geometría vial de OpenStreetMap y llega al punto de Calle Beni más cercano al Altillo. La imagen tiene una resolución de 10 metros por píxel. Su procedencia figura en `assets/santa-cruz-sentinel.json`. Se puede regenerar con `python tools/build-satellite.py` y las dependencias indicadas en el script.
 
+## Catedral San Lorenzo
+
+En **Explorar el centro**, elegí Catedral San Lorenzo en Destino y pulsá Ir al destino. Desde la entrada podés entrar a pie, recorrer la nave y los pasillos y salir de nuevo a la plaza. También podés acercarte caminando desde la plaza. Arrastrá para mirar y usá los controles de movimiento.
+
+La ubicación se estimó a partir de la vía [302935722 de OpenStreetMap](https://www.openstreetmap.org/way/302935722). El exterior procede de la maqueta 3D proporcionada y se simplificó con gltfpack. El interior proporcionado se carga al entrar. La escala, el acceso y las zonas transitables son aproximados. Los pasillos están delimitados para evitar atravesar los bancos.
+
 ## Datos y referencias
 
 Las fuentes fotográficas y los modelos procesados con Tripo se describen en [Historia visual](HISTORIA-VISUAL.md).

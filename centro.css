@@ -12,3 +12,7 @@ input{width:100%;padding:.6rem;border:1px solid #71816c;border-radius:7px;backgr
 button:hover{background:#496149}.credit{font-size:.8rem}.pad{position:absolute;bottom:1rem;left:1rem;display:grid;grid-template-columns:repeat(3,44px);gap:5px}
 .pad button{touch-action:none;padding:.4rem;background:#17251fce}.pad button:first-child{grid-column:1}.pad button:last-child{grid-column:2}
 @media(max-width:800px){main{grid-template-columns:1fr}.world{min-height:55vh}header{flex-wrap:wrap}aside{padding:1rem}}
+
+/* El paseo conserva el mapa visible mientras se usan los controles. */
+.world{height:calc(100vh - 65px);min-height:420px;position:sticky;top:0;align-self:start}
+@media(max-width:800px){.world{height:55vh;min-height:260px;z-index:1}}

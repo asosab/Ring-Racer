@@ -42,6 +42,16 @@ try {
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);
     console.log('OK modelo compartido',name);
   }
+  const cathedral=await (await get(pages,'catedral.js')).text();
+  assert.ok(cathedral.includes('interiorPermitido'),'Falta el recorrido de la catedral');
+  assert.match(scene,/crearCatedral/,'Falta la catedral en el centro');
+  for (const name of ['catedral-exterior','catedral-interior']) {
+    const data=await firstBytes(pages,'assets/'+name+'.glb',4);
+    assert.equal(String.fromCharCode(...data),'glTF',name);
+    console.log('OK modelo',name);
+  }
+  const center=await (await get(pages,'centro.html')).text();
+  assert.ok(center.includes('catedral-enter'),'Falta el acceso a la catedral');
   const motion=await (await get(pages,'race-motion.js')).text();
   assert.ok(motion.includes('class RaceMotion'),'Falta la interpolación de carrera');
   const client=await (await get(pages,'race-client.js')).text();

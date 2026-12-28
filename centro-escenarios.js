@@ -151,7 +151,7 @@ function facade(batch, f, index, detail=true) {
     }
   }
 }
-function landmark(batch, T, group, item, spec, models) {
+function landmark(batch, T, group, item, spec, models, evitarObstaculos) {
   const {x,z}=item, w=item.width||spec.width, d=item.depth||spec.depth, yaw=item.rotation||0;
   if(models[item.id] && placeModel(T,group,models[item.id],x,z,yaw,w,d,item.modelHeight||Math.max(w,d)*2)) return;
   const polygon=(item.polygon||[]).map(point).filter(finitePoint);
@@ -211,7 +211,8 @@ function landmark(batch, T, group, item, spec, models) {
   }
   // Bancos y faroles junto a los paseos principales.
   for(let lx=-w/2+7;lx<w/2-5;lx+=13) for(const lz of [-4.2,4.2]) {
-    if(!fits(lx-2,lz-1) || !fits(lx+2,lz+1)) continue;
+    const [px,pz]=transform(x,z,yaw,lx,lz);
+    if(evitarObstaculos(px,pz) || !fits(lx-2,lz-1) || !fits(lx+2,lz+1)) continue;
     if(spec.type==='laguna' && Math.abs(lx)<w*.27 && Math.abs(lz+d*.21)<d*.15) continue;
     part('box',0x79553b,lx,.55,lz,1.8,.14,.42);
     part('box',0x79553b,lx,.87,lz+.18,1.8,.4,.10);
@@ -220,7 +221,8 @@ function landmark(batch, T, group, item, spec, models) {
     part('crown',0xe8ce8e,lx+2,3.05,lz,.42,.55,.42);
   }
   for(let lx=-w/2+5;lx<w/2-3;lx+=8) for(let lz=-d/2+5;lz<d/2-3;lz+=8) {
-    if(Math.abs(lx)<4 || Math.abs(lz)<4 || !fits(lx,lz)) continue;
+    const [px,pz]=transform(x,z,yaw,lx,lz);
+    if(evitarObstaculos(px,pz) || Math.abs(lx)<4 || Math.abs(lz)<4 || !fits(lx,lz)) continue;
     if(spec.type==='laguna' && Math.abs(lx)<w*.27 && Math.abs(lz+d*.21)<d*.15) continue;
     const seed=hash(lx*17+lz*31), h=3.6+seed*2;
     part('trunk',0x806348,lx,h/2,lz,.36,h,.36);
@@ -232,14 +234,14 @@ function landmark(batch, T, group, item, spec, models) {
     } else part('crown',0x70864c,lx,h,lz,3.1,2.6,3.1);
   }
 }
-export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], models={}}={}) {
+export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], models={}, evitarObstaculos=()=>false}={}) {
   const group=new T.Group(); group.name='Centro histórico'; scene.add(group);
   const resources=makeResources(T), batch=makeBatches(T,group,resources);
   const templates=new Map();
   landmarks.forEach(item=>{
     if(!finitePoint(item)) return;
     const spec=LANDMARKS[item.id]||{type:'plazuela',width:40,depth:40};
-    landmark(batch,T,group,item,spec,models);
+    landmark(batch,T,group,item,spec,models,evitarObstaculos);
   });
   const chunks=new Map(), chunkSize=180;
   facades.forEach((f,i)=>{

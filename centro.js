@@ -18,6 +18,7 @@ import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';
 import {mergeRigidParts} from './rigid-parts.js';
+import {CATEDRAL,CATEDRAL_ENTRADA,cercaDeEntrada,pasoCatedral,zonaCatedral,crearCatedral} from './catedral.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('world');
@@ -122,6 +123,7 @@ function ribbonMap(data,nav) {
     for(const l of data.landmarks)line(l.polygon,'#71945d',1,true);
     const dot=(px,pz,r,color)=>{ctx.beginPath();ctx.arc(mx(px),mz(pz),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();};
     dot(altilloPlace.x,altilloPlace.z,3,'#e4bd78');
+    dot(CATEDRAL.x,CATEDRAL.z,3,'#c97e52');
     if(dest)dot(dest.x,dest.z,4,'#f4d78d');
     dot(x,z,4,'#fff');
   };
@@ -152,9 +154,10 @@ async function start() {
   const figures={hombre:figureSources[0],mujer:figureSources[1]};
   const roads=data.roads.map(r=>({...r,width:roadWidth(r.kind)}));
   const nav=createNavigation(roads,data.landmarks);
-  const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace]});
-  const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models});
+  const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace,CATEDRAL]});
+  const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models,evitarObstaculos:zonaCatedral});
   roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo,models.rail);sortijaMarker();
+  const catedral=crearCatedral(T,scene,canvas);catedral.cargarExterior();
   const profile=createPlayerProfile();
   const actor=new T.Group();scene.add(actor);
   let horse,rider,animator,tripoHorse=null,horseId='';
@@ -222,7 +225,7 @@ async function start() {
   updateWalker();
   const label=document.createElement('div');label.className='location';label.style.cssText='top:auto;left:50%;bottom:1rem;transform:translateX(-50%);padding:.3rem .6rem';
   label.textContent=profile.value.name;canvas.parentElement.append(label);
-  const places=[altilloPlace,...data.landmarks];
+  const places=[altilloPlace,...data.landmarks,CATEDRAL];
   const select=$('destination');
   places.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;select.append(o);});
   let x=-8,z=0,yaw=0,mounted=true,dest=null,balcony=false,remoteVisitors=[],relayRace=null,relayId='',watched=null,connected=false;
@@ -341,10 +344,39 @@ async function start() {
     yaw=Math.PI;
     cameraControls.setYaw(yaw);
   };
+  let cargandoCatedral=false;
+  const entrarCatedral=$('catedral-enter');
+  function salirCatedral() {
+    catedral.salir();keys.clear();setMounted(false);
+    [x,z]=CATEDRAL_ENTRADA;
+    cameraControls.setYaw(Math.atan2(18.9-z,-181.5-x));
+    $('notice').textContent='Saliste de la catedral hacia la plaza.';
+    $('street').textContent='Catedral San Lorenzo';
+  }
+  entrarCatedral.onclick=async()=>{
+    if(catedral.inside) {salirCatedral();return;}
+    if(cargandoCatedral || !cercaDeEntrada(x,z) || relayRace?.phase==='running')return;
+    cargandoCatedral=true;entrarCatedral.disabled=true;
+    $('notice').textContent='Cargando el interior de la catedral…';
+    try {
+      await catedral.entrar();
+      if(!cercaDeEntrada(x,z) || relayRace?.phase==='running') {catedral.salir();return;}
+      setMounted(false);keys.clear();
+      $('notice').textContent='Recorré la nave a pie. Arrastrá para mirar y usá los controles para caminar.';
+    } catch {
+      $('notice').textContent='No se pudo cargar el interior. Intentá de nuevo.';
+    } finally {cargandoCatedral=false;entrarCatedral.disabled=false;}
+  };
+  window.addEventListener('keydown',e=>{if(e.code==='Escape' && catedral.inside) salirCatedral();});
   $('travel').onclick=()=>{
-    if(relayRace?.phase==='running')return;
+    if(relayRace?.phase==='running' || catedral.inside)return;
     balcony=false;$('balcony').textContent='Subir al Altillo';
     dest=places[Number(select.value)];
+    if(dest.id===CATEDRAL.id) {
+      setMounted(false);[x,z]=CATEDRAL_ENTRADA;
+      yaw=Math.atan2(CATEDRAL.z-z,CATEDRAL.x-x);cameraControls.setYaw(yaw);
+      $('notice').textContent='Llegaste a la entrada. Podés entrar a la catedral.';return;
+    }
     const n=nav.nearest(dest.x,dest.z,true);
     if(n){x=n.x;z=n.z;yaw=Math.atan2(dest.z-z,dest.x-x);cameraControls.setYaw(yaw);}
     $('notice').textContent='Llegaste a las inmediaciones de '+dest.name+'.';
@@ -353,7 +385,20 @@ async function start() {
   function frame(now) {
     const dt=Math.min(.05,(now-previous)/1000);previous=now;
     const steer=Number(keys.has('right'))-Number(keys.has('left'));
-    cameraControls.setEnabled(!document.querySelector('dialog[open]') && relayRace?.phase!=='running');
+    if(catedral.inside && relayRace?.phase==='running') salirCatedral();
+    cameraControls.setEnabled(!catedral.inside && !document.querySelector('dialog[open]') && relayRace?.phase!=='running');
+    entrarCatedral.textContent=catedral.inside?'Salir de la catedral':'Entrar a la catedral';
+    entrarCatedral.disabled=cargandoCatedral || (!catedral.inside && (!cercaDeEntrada(x,z) || relayRace?.phase==='running'));
+    for(const id of ['travel','mount','balcony','destination']) $(id).disabled=catedral.inside;
+    if(catedral.inside) {
+      catedral.actualizar(camera,dt,keys);
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(w&&h && (canvas.width!==Math.floor(w*renderer.getPixelRatio()) || canvas.height!==Math.floor(h*renderer.getPixelRatio()))) {
+        renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+      }
+      $('street').textContent='Catedral San Lorenzo';$('detail').textContent='Interior · paseo a pie';
+      renderer.render(catedral.scene,camera);requestAnimationFrame(frame);return;
+    }
     const racing=relayRace?.phase==='running', team=racing?relayRace.relay?.teams.find(t=>t.id===relayId):null;
     const ridingRace=!!team && !team.finished;
     if(ridingRace) {
@@ -374,7 +419,7 @@ async function start() {
       const dz=(Math.sin(heading)*forward+Math.cos(heading)*right)/length;
       const step=(mounted?5.2:2.8)*dt;
       if(dx || dz) yaw=Math.atan2(dz,dx);
-      [x,z]=moveAltillo(x,z,dx*step,dz*step,'centro',nav.allowed,!mounted);
+      [x,z]=moveAltillo(x,z,dx*step,dz*step,'centro',(a,b)=>pasoCatedral(a,b,nav.allowed),!mounted);
     }
     balcony=altilloHeight(x,z,'centro')>0;
     $('balcony').textContent=balcony?'Ir a la calle':'Ir al acceso del Altillo';
