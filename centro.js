@@ -15,7 +15,7 @@ import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altill
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js?v=walk-sync-1';
-import {createCentroCamera} from './centro-camara.js';
+import {createCentroCamera} from './centro-camara.js?v=head-ground-1';
 import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';
 import {mergeRigidParts} from './rigid-parts.js';
@@ -230,7 +230,8 @@ async function start() {
   const select=$('destination');
   places.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;select.append(o);});
   let x=-8,z=0,yaw=0,mounted=true,dest=null,balcony=false,remoteVisitors=[],relayRace=null,relayId='',watched=null,connected=false;
-  const cameraControls=createCentroCamera(camera,canvas,{yaw:0,targetHeight:1.45,distance:5});
+  const cameraControls=createCentroCamera(camera,canvas,{yaw:0,distance:5,
+    groundHeight:(px,pz)=>Math.max(0,altilloHeight(px,pz,'centro'),alturaCatedral(px,pz))});
   const presence=createCentroPresencia(T,scene,canvas.parentElement,{figures,createMounted:p=>{
     const horse=makeHorse(horseDesigns.find(d=>d.id===p.appearance?.horse)||horseDesigns[0],{lite:true});
     const rider=makeMountedRider(horse.body,p.appearance),motion=horseAnimator(horse);
@@ -449,7 +450,7 @@ async function start() {
     walkingFigure?.update(now*.007,!mounted&&moving?1:0);
     const phase=animator.update(dt,mounted&&moving?1:.05);rider.animate(phase,mounted&&moving?1:0);
     tripoHorse?.update(dt,moving?1.8:0);
-    cameraControls.update({x:displayX,y,z:displayZ});
+    cameraControls.update({x:displayX,y,z:displayZ,headHeight:mounted?2.7:1.72});
     if(vistaCatedral) {
       camera.position.set(CATEDRAL.x-33,45,CATEDRAL.z-91);
       camera.lookAt(CATEDRAL.x,18,CATEDRAL.z);

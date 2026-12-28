@@ -44,6 +44,10 @@ En **Explorar el centro**, elegí Catedral San Lorenzo en Destino y pulsá Ir al
 
 La ubicación se estimó a partir de la vía [302935722 de OpenStreetMap](https://www.openstreetmap.org/way/302935722). El exterior procede de la maqueta 3D proporcionada y se simplificó con gltfpack. El interior proporcionado se carga al entrar. Se corrigió la inclinación longitudinal de la maqueta para apoyarla sobre la calle. Los dos campanarios tienen bases de mampostería que llegan al suelo y se solapan con la maqueta. El atrio, la fachada central y los peldaños se interpretaron a partir de las fotografías de referencia. La escala, el acceso y las zonas transitables son aproximados. Los pasillos están delimitados para evitar atravesar los bancos.
 
+## Cámara del centro
+
+Al mirar hacia arriba, la cámara se mantiene a la altura de la cabeza del personaje o por encima. La altura se ajusta al caminar o montar y respeta la superficie de la calle, los peldaños y el balcón.
+
 ## Plaza 24 de Septiembre
 
 El destino Plaza 24 de Septiembre lleva al monumento a Ignacio Warnes. Los senderos y las posiciones de las palmeras y los bancos proceden de OpenStreetMap. Los demás árboles y jardines son una interpretación visual. La figura fue generada con Tripo a partir de una fotografía de Wikimedia Commons. El pedestal se modeló por separado y la figura mira hacia la catedral. Las tres puertas del atrio permanecen abiertas.
