@@ -1,3 +1,4 @@
+import {recortarBajoCampanarios} from './catedral-recorte.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 
@@ -5,6 +6,13 @@ import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 export const CATEDRAL={id:'catedral-san-lorenzo',name:'Catedral San Lorenzo',x:-142,z:121.2,
   yaw:-Math.PI/2+.06,width:52,depth:100};
 const scale=95.238;
+// Contornos de las bases de los campanarios, medidos en la maqueta nivelada.
+export const BASES_CAMPANARIOS=[
+  [[-39.94,-18.16],[-39.87,-10.09],[-31.46,-10.03],[-32.58,-18.29]],
+  [[-40.15,17.9],[-39.82,10.07],[-31.96,10.02],[-32.57,17.97]]
+];
+export const ALTURA_BASE_CAMPANARIO=5.65;
+
 export function catedralWorld(a,b) {
   const c=Math.cos(CATEDRAL.yaw),s=Math.sin(CATEDRAL.yaw);
   return [CATEDRAL.x+c*a+s*b,CATEDRAL.z-s*a+c*b];
@@ -122,6 +130,36 @@ export function crearCatedral(T,world,canvas) {
     opening.lineTo(z+r,.73);opening.closePath();front.holes.push(opening);
   }
   const wallMap=brickMap.clone();wallMap.repeat.set(1/2.2,1/2.24);wallMap.needsUpdate=true;
+  // Los campanarios de la maqueta terminan por encima de la calle.
+  // Sus bases de mampostería llegan al suelo y se solapan con la piedra original.
+  const stonePixels=pixels.slice();
+  for(let i=0;i<stonePixels.length;i+=4) {
+    stonePixels[i]=Math.max(0,stonePixels[i]-2);
+    stonePixels[i+1]=Math.min(255,stonePixels[i+1]+24);
+    stonePixels[i+2]=Math.min(255,stonePixels[i+2]+25);
+  }
+  const towerMap=new T.DataTexture(stonePixels,256,256,T.RGBAFormat);
+  towerMap.colorSpace=T.SRGBColorSpace;towerMap.wrapS=towerMap.wrapT=T.RepeatWrapping;
+  towerMap.repeat.copy(wallMap.repeat);towerMap.magFilter=T.LinearFilter;
+  towerMap.minFilter=T.LinearMipMapLinearFilter;towerMap.generateMipmaps=true;towerMap.needsUpdate=true;
+  const baseBrick=new T.MeshLambertMaterial({map:towerMap});
+  const bases=new T.Group();bases.name='bases-campanarios';exterior.add(bases);
+  function baseMamposteria(outline,material,bottom,height,name='moldura') {
+    const shape=new T.Shape();
+    outline.forEach(([x,z],i)=>shape[i?'lineTo':'moveTo'](x,-z));
+    shape.closePath();
+    const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false}),material);
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=bottom;mesh.name=name;bases.add(mesh);
+  }
+  for(const [i,outline] of BASES_CAMPANARIOS.entries()) {
+    const cx=outline.reduce((n,p)=>n+p[0],0)/outline.length;
+    const cz=outline.reduce((n,p)=>n+p[1],0)/outline.length;
+    const rim=outline.map(([x,z])=>[cx+(x-cx)*1.018,cz+(z-cz)*1.018]);
+    baseMamposteria(outline,baseBrick,-.16,ALTURA_BASE_CAMPANARIO-.06,'base-campanario-'+i);
+    baseMamposteria(rim,stone,-.18,.52);
+    baseMamposteria(rim,stone,5.42,.23);
+  }
+
   const wall=new T.Mesh(new T.ExtrudeGeometry(front,{depth:2.4,bevelEnabled:false}),
     new T.MeshLambertMaterial({map:wallMap}));
   wall.rotation.y=-Math.PI/2;wall.position.x=-36.2;atrio.add(wall);
@@ -183,21 +221,7 @@ export function crearCatedral(T,world,canvas) {
       // El volumen central de la maqueta ocupa el atrio. Se retira para abrir el acceso.
       level.traverse(o=>{
         if(!o.isMesh) return;
-        const g=o.geometry.clone(),pos=g.getAttribute('position'),idx=g.index;
-        const count=idx?idx.count:pos.count,keep=[],v=new T.Vector3(),c=new T.Vector3();
-        for(let i=0;i+2<count;i+=3) {
-          c.set(0,0,0);
-          for(let j=0;j<3;j++) {
-            v.fromBufferAttribute(pos,idx?idx.getX(i+j):i+j).applyMatrix4(o.matrixWorld);
-            c.add(v);
-          }
-          c.multiplyScalar(1/3);
-          if(c.x< -38.9 && Math.abs(c.z)<5.2 && c.y<22) continue;
-          if(c.x< -34.5 && c.x> -47.5 && c.y>.72 && c.y<7 &&
-            [-7,0,7].some(z=>Math.abs(c.z-z)<(z===0?1.8:1.3))) continue;
-          for(let j=0;j<3;j++) keep.push(idx?idx.getX(i+j):i+j);
-        }
-        if(keep.length!==count) {g.setIndex(keep);g.clearGroups();o.geometry=g;}
+        o.geometry=recortarBajoCampanarios(T,o.geometry,o.matrixWorld);
       });
       exterior.add(level);fallback.visible=false;
     }).catch(()=>{exteriorPromise=null;});

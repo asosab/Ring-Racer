@@ -51,6 +51,9 @@ try {
     console.log('OK modelo',name);
   }
   assert.ok(cathedral.includes('alturaCatedral') && cathedral.includes('CATEDRAL_LLEGADA'),'Falta el acceso a nivel de calle');
+  assert.ok(cathedral.includes('BASES_CAMPANARIOS'),'Faltan los apoyos de los campanarios');
+  const recorte=await (await get(pages,'catedral-recorte.js')).text();
+  assert.ok(recorte.includes('recortarBajoCampanarios'),'Falta el recorte de las superficies inclinadas');
   const plaza=await (await get(pages,'plaza-24.js')).text();
   const plazaData=await (await get(pages,'plaza-24-datos.js')).text();
   assert.ok(plaza.includes('crearPlaza24') && plazaData.includes('palms'),'Falta la plaza actualizada');
