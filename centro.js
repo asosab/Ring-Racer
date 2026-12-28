@@ -146,6 +146,12 @@ async function loadModels() {
       models['facade-'+i]=orientFacade(g.scene);
     } catch { /* La fachada procedural cubre una variante no disponible. */ }
   }));
+  const corners=Promise.all(['lapaz','baires'].map(async(name,i)=>{
+    try {
+      const g=await loader.loadAsync('./assets/esquinas/'+name+'-tripo.glb');
+      models['corner-'+i]=orientFacade(g.scene);
+    } catch { /* La esquina procedural queda disponible. */ }
+  }));
   models.facadeTextures={};
   const textures=Promise.all(Array.from({length:4},async(_,i)=>{
     try {
@@ -159,7 +165,7 @@ async function loadModels() {
 
   if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
-  await Promise.all([variants,textures]);
+  await Promise.all([variants,textures,corners]);
   if(!Object.keys(models).some(k=>k.startsWith('facade-'))) {
     try {models.facade=orientFacade((await loader.loadAsync('./assets/casa-crucena-tripo.glb')).scene,0);} catch {}
   }

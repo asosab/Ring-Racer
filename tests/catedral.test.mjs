@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as T from '../vendor/three.module.js';
+import {enderezarCatedral,PENDIENTE_VERTICAL_CATEDRAL} from '../catedral.js';
 import {CATEDRAL,CATEDRAL_ENTRADA,catedralWorld,catedralLocal,cercaDeEntrada,pasoCatedral,interiorPermitido,moverInterior} from '../catedral.js';
+
+test('la vertical nivelada queda perpendicular a la calle',()=>{
+  const matrix=enderezarCatedral(T).matrix,k=PENDIENTE_VERTICAL_CATEDRAL;
+  const base=new T.Vector3(0,0,0).applyMatrix4(matrix);
+  const top=new T.Vector3(-k*40,40,0).applyMatrix4(matrix);
+  assert.equal(base.x,0);assert.ok(Math.abs(top.x)<1e-9);assert.equal(top.y,40);
+});
 
 test('la entrada mira a la plaza y las transformaciones son reversibles',()=>{
   const [x,z]=catedralWorld(-36,0),[a,b]=catedralLocal(x,z);

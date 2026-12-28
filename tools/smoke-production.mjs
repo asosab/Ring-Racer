@@ -80,6 +80,15 @@ try {
   }
   const scenery=await (await get(pages,'centro-escenarios.js')).text();
   assert.ok(scenery.includes('varianteFachada'),'Falta la distribución de fachadas');
+  for(const name of ['lapaz','baires']) {
+    const data=await firstBytes(pages,'assets/esquinas/'+name+'-tripo.glb',4);
+    assert.equal(String.fromCharCode(...data),'glTF',name);
+    console.log('OK esquina',name);
+  }
+  const central=await firstBytes(pages,'assets/catedral-remate-central-tripo.glb',4);
+  assert.equal(String.fromCharCode(...central),'glTF');
+  assert.ok(cathedral.includes('enderezarCatedral') && cathedral.includes('ajustarRemateCentralTripo'),
+    'Falta la corrección vertical de la catedral');
   const center=await (await get(pages,'centro.html')).text();
   assert.ok(center.includes('catedral-enter'),'Falta el acceso a la catedral');
   const motion=await (await get(pages,'race-motion.js')).text();

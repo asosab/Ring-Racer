@@ -11,6 +11,7 @@ test('las parcelas distribuyen las cuatro fachadas de forma estable',()=>{
   const houses=createFacadeLayout(city.roads,{landmarks:city.landmarks});
   const counts=[0,0,0,0];
   for(const f of houses) {
+    if(f.esquina) continue;
     assert.equal(f.style,varianteFachada(f.x,f.z));
     counts[f.style]++;
   }

@@ -1,5 +1,5 @@
 import {recortarBajoCampanarios} from './catedral-recorte.js';
-import {ajustarRemateTripo} from './catedral-campanario.js';
+import {ajustarRemateTripo,ajustarRemateCentralTripo} from './catedral-campanario.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 
@@ -13,6 +13,14 @@ export const BASES_CAMPANARIOS=[
   [[-40.15,17.9],[-39.82,10.07],[-31.96,10.02],[-32.57,17.97]]
 ];
 export const ALTURA_BASE_CAMPANARIO=5.65;
+// La nivelación de la base inclinó la vertical de la captura hacia la plaza.
+export const PENDIENTE_VERTICAL_CATEDRAL=.0645;
+export function enderezarCatedral(T) {
+  const group=new T.Group(),k=PENDIENTE_VERTICAL_CATEDRAL;
+  group.matrixAutoUpdate=false;
+  group.matrix.set(1,k,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
+  return group;
+}
 
 export function catedralWorld(a,b) {
   const c=Math.cos(CATEDRAL.yaw),s=Math.sin(CATEDRAL.yaw);
@@ -252,9 +260,11 @@ export function crearCatedral(T,world,canvas) {
   function cargarExterior() {
     if(!exteriorPromise) exteriorPromise=Promise.all([
       loader.loadAsync('./assets/catedral-exterior.glb'),
-      loader.loadAsync('./assets/catedral-remate-tripo.glb').catch(()=>null)
-    ]).then(([g,tripo])=>{
+      loader.loadAsync('./assets/catedral-remate-tripo.glb').catch(()=>null),
+      loader.loadAsync('./assets/catedral-remate-central-tripo.glb').catch(()=>null)
+    ]).then(([g,tripo,central])=>{
       const remate=tripo && ajustarRemateTripo(T,tripo.scene);
+      const remateCentral=central && ajustarRemateCentralTripo(T,central.scene);
       const model=g.scene;model.scale.set(scale,scale,scale*.88);
       model.position.y=.242*scale;
       // La maqueta está inclinada unos 3,7 grados sobre su eje longitudinal.
@@ -273,13 +283,15 @@ export function crearCatedral(T,world,canvas) {
           tower.matrix.copy(reflection).multiply(o.matrixWorld);
           towers.add(tower);
         }
-        o.geometry=recortarBajoCampanarios(T,o.geometry,o.matrixWorld);
+        o.geometry=recortarBajoCampanarios(T,o.geometry,o.matrixWorld,false,55,!!remateCentral);
       });
-      exterior.add(level,towers);
+      const upright=enderezarCatedral(T);
+      exterior.add(upright);upright.add(level,towers);
+      if(remateCentral) {exterior.add(remateCentral);gable.visible=false;}
       if(remate) {
-        exterior.add(remate);
+        upright.add(remate);
         const collar=new T.Mesh(new T.CylinderGeometry(1,1,.22,24),sideTrim);
-        collar.scale.set(1.25,1,1.12);collar.position.set(-38.22,42.25,14.755);exterior.add(collar);
+        collar.scale.set(1.25,1,1.12);collar.position.set(-38.22,42.25,14.755);upright.add(collar);
       }
       fallback.visible=false;
     }).catch(()=>{exteriorPromise=null;});

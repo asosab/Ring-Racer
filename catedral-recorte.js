@@ -1,6 +1,6 @@
 // Recorta la superficie inclinada bajo los apoyos y abre el atrio de la maqueta.
 // Los vértices nuevos interpolan las normales y las coordenadas de textura.
-export function recortarBajoCampanarios(T,geometry,matrix,extraerIzquierdo=false,alturaTorre=55) {
+export function recortarBajoCampanarios(T,geometry,matrix,extraerIzquierdo=false,alturaTorre=55,reemplazarRemate=false) {
   const position=geometry.getAttribute('position'),index=geometry.index;
   const attributes=Object.entries(geometry.attributes);
   const values=attributes.map(([,a])=>{
@@ -70,6 +70,10 @@ export function recortarBajoCampanarios(T,geometry,matrix,extraerIzquierdo=false
     // Se retira antes de colocar las aceras a cota de calle.
     volume(-50,47,-1000,6.2,19.2,30),
     volume(-50,47,-1000,6.2,-30,-19.2),
+    ...(reemplazarRemate?[
+      volume(-47,-34,-1000,20,-9.5,9.5),
+      volume(-47,-30,20,55,-8.5,8.5)
+    ]:[]),
     ...[-7,0,7].map(z=>{
       const r=z===0?1.8:1.3;
       return volume(-47.5,-34.5,.72,7,z-r,z+r);

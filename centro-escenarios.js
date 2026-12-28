@@ -1,4 +1,5 @@
 import {loteRect,lotesCruzan,indiceLotes} from './centro-lotes.js';
+import {colocarEsquinas} from './centro-esquinas.js';
 import {crearPlaza24,geometriaPalma} from './plaza-24.js';
 // Escenografía estática del centro. Coordenadas locales en metros, X este y Z sur.
 // Los modelos opcionales son Object3D ya cargados (por ejemplo, escenas de GLB de Tripo).
@@ -260,6 +261,28 @@ function landmark(batch, T, group, item, spec, models, evitarObstaculos) {
     } else part('crown',0x70864c,lx,h,lz,3.1,2.6,3.1);
   }
 }
+function cornerFacade(batch,f,detail) {
+  const yaw=f.rotation||0,w=f.width,d=f.depth,h=f.height;
+  const warm=f.cornerStyle===1,wall=warm?0xd6a16e:0xd7c5a7,roof=warm?0x92543b:0x985a42;
+  function part(shape,color,lx,y,lz,sx,sy,sz,turn=0) {
+    const [x,z]=transform(f.x,f.z,yaw,lx,lz);
+    batch.add(shape,color,x,y,z,sx,sy,sz,yaw+turn);
+  }
+  part('box',0xb59b7d,0,.06,0,w,.12,d);
+  part('box',wall,.8,h*.34,-.8,w-1.6,h*.68,d-1.6);
+  part('roof',roof,.8,h*.68,-.8,d-1.1,h*.25,w-1.1,Math.PI/2);
+  if(!detail) return;
+  for(let t=-.4;t<=.41;t+=.2) {
+    part('column',0xd8b993,t*w,h*.32,d/2-.18,.25,h*.64,.25);
+    part('column',0xd8b993,-w/2+.18,h*.32,t*d,.25,h*.64,.25);
+  }
+  part('box',roof,0,h*.65,d/2-.55,w,.22,1.25);
+  part('box',roof,-w/2+.55,h*.65,0,1.25,.22,d);
+  for(const t of [-.28,0,.28]) {
+    part('box',0x594535,t*w,1.55,d/2-1.58,1.1,3.1,.09);
+    part('box',0x594535,-w/2+1.58,1.55,t*d,.09,3.1,1.1);
+  }
+}
 export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], models={}, evitarObstaculos=()=>false}={}) {
   const group=new T.Group(); group.name='Centro histórico'; scene.add(group);
   const resources=makeResources(T,models.facadeTextures), batch=makeBatches(T,group,resources);
@@ -275,7 +298,8 @@ export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], mode
   const hasVariants=Object.keys(models).some(k=>/^facade-[0-3]$/.test(k));
   facades.forEach((f,i)=>{
     if(!finitePoint(f)) return;
-    const model=models[f.model||('facade-'+(f.style??0))]||(hasVariants?null:models.facade);
+    const model=f.esquina ? models['corner-'+f.cornerStyle] :
+      models[f.model||('facade-'+(f.style??0))]||(hasVariants?null:models.facade);
     const cx=Math.floor(f.x/chunkSize),cz=Math.floor(f.z/chunkSize),key=cx+','+cz;
     if(!chunks.has(key)) {
       const near=new T.Group(),far=new T.Group();
@@ -287,6 +311,14 @@ export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], mode
     const chunk=chunks.get(key);
     if(model && !templates.has(model)) templates.set(model,staticModel(T,model));
     const template=model && templates.get(model);
+    if(f.esquina) {
+      if(template) {
+        addModelInstance(T,chunk,template,f.x,f.z,f.rotation||0,f.width,f.depth,f.height);
+        chunk.detailed.add('box',0xb59b7d,f.x,.06,f.z,f.width,.12,f.depth,f.rotation||0);
+      } else cornerFacade(chunk.detailed,f,true);
+      cornerFacade(chunk.simple,f,false);
+      return;
+    }
     // Los muros medianeros cierran los espacios entre casas y el fondo de cada parcela.
     const yaw=f.rotation||0,w=f.width||16,d=f.depth||10;
     for(const batch of [chunk.detailed,chunk.simple]) {
@@ -361,7 +393,7 @@ export function createFacadeLayout(roads, {landmarks=[], spacing=16, setback=1.5
       const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z);
       if(len<.01) continue;
       const dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
-      const segment={a,b,len,dx,dz,id,width:road.width||8};
+      const segment={a,b,len,dx,dz,id,order:segments.length,width:road.width||8};
       const rect=loteRect((a.x+b.x)/2,(a.z+b.z)/2,len,segment.width,Math.atan2(-dz,dx));
       streets.add(rect,segment);segments.push(segment);
     }
@@ -377,7 +409,7 @@ export function createFacadeLayout(roads, {landmarks=[], spacing=16, setback=1.5
     } else rect=loteRect(l.x,l.z,l.width||50,l.depth||50,l.yaw||0);
     occupied.add(rect);
   }
-  const output=[];
+  const output=colocarEsquinas(segments,streets,occupied,{max,setback});
   let last=-1,next=spacing/2;
   for(const s of segments) {
     if(s.id!==last) {last=s.id;next=spacing/2;}
