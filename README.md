@@ -40,9 +40,15 @@ La presentación comienza con una imagen real de Sentinel-2 del 3 de septiembre 
 
 ## Catedral San Lorenzo
 
-En **Explorar el centro**, elegí Catedral San Lorenzo en Destino y pulsá Ir al destino. Desde la entrada podés entrar a pie, recorrer la nave y los pasillos y salir de nuevo a la plaza. También podés acercarte caminando desde la plaza. Arrastrá para mirar y usá los controles de movimiento.
+En **Explorar el centro**, elegí Catedral San Lorenzo en Destino y pulsá Ir al destino. Desde la calle podés subir los peldaños del atrio, acercarte a la puerta y entrar a pie al cruzar el umbral central. Dentro podés recorrer la nave y los pasillos y salir de nuevo a la plaza. Arrastrá para mirar y usá los controles de movimiento.
 
-La ubicación se estimó a partir de la vía [302935722 de OpenStreetMap](https://www.openstreetmap.org/way/302935722). El exterior procede de la maqueta 3D proporcionada y se simplificó con gltfpack. El interior proporcionado se carga al entrar. La escala, el acceso y las zonas transitables son aproximados. Los pasillos están delimitados para evitar atravesar los bancos.
+La ubicación se estimó a partir de la vía [302935722 de OpenStreetMap](https://www.openstreetmap.org/way/302935722). El exterior procede de la maqueta 3D proporcionada y se simplificó con gltfpack. El interior proporcionado se carga al entrar. Se corrigió la inclinación longitudinal de la maqueta para apoyarla sobre la calle. El atrio, la fachada central y los peldaños se interpretaron a partir de las fotografías de referencia. La escala, el acceso y las zonas transitables son aproximados. Los pasillos están delimitados para evitar atravesar los bancos.
+
+## Plaza 24 de Septiembre
+
+El destino Plaza 24 de Septiembre lleva al monumento a Ignacio Warnes. Los senderos y las posiciones de las palmeras y los bancos proceden de OpenStreetMap. Los demás árboles y jardines son una interpretación visual. La figura fue generada con Tripo a partir de una fotografía de Wikimedia Commons. El pedestal se modeló por separado.
+
+La fotografía de referencia es [Ignacio Warnes (Plaza 24 de septiembre), de Anntoniodavila](https://commons.wikimedia.org/wiki/File:Ignacio_Warnes_(Plaza_24_de_septiembre).jpg), bajo [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Se recortó y retiró el fondo antes de generar el modelo. El modelo de la figura se distribuye bajo CC BY-SA 3.0. Para la forma del pedestal se consultó también [la fotografía de AriomPardo](https://commons.wikimedia.org/wiki/File:Plaza_24_de_Sep._Coronel_Ignacio_Warnes.jpg), bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Datos y referencias
 

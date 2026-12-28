@@ -45,11 +45,16 @@ try {
   const cathedral=await (await get(pages,'catedral.js')).text();
   assert.ok(cathedral.includes('interiorPermitido'),'Falta el recorrido de la catedral');
   assert.match(scene,/crearCatedral/,'Falta la catedral en el centro');
-  for (const name of ['catedral-exterior','catedral-interior']) {
+  for (const name of ['catedral-exterior','catedral-interior','ignacio-warnes-tripo']) {
     const data=await firstBytes(pages,'assets/'+name+'.glb',4);
     assert.equal(String.fromCharCode(...data),'glTF',name);
     console.log('OK modelo',name);
   }
+  assert.ok(cathedral.includes('alturaCatedral') && cathedral.includes('CATEDRAL_LLEGADA'),'Falta el acceso a nivel de calle');
+  const plaza=await (await get(pages,'plaza-24.js')).text();
+  const plazaData=await (await get(pages,'plaza-24-datos.js')).text();
+  assert.ok(plaza.includes('crearPlaza24') && plazaData.includes('palms'),'Falta la plaza actualizada');
+  console.log('OK plaza y acceso de la catedral');
   const center=await (await get(pages,'centro.html')).text();
   assert.ok(center.includes('catedral-enter'),'Falta el acceso a la catedral');
   const motion=await (await get(pages,'race-motion.js')).text();

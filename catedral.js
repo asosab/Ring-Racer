@@ -13,18 +13,33 @@ export function catedralLocal(x,z) {
   const c=Math.cos(CATEDRAL.yaw),s=Math.sin(CATEDRAL.yaw),dx=x-CATEDRAL.x,dz=z-CATEDRAL.z;
   return [c*dx-s*dz,s*dx+c*dz];
 }
-export const CATEDRAL_ENTRADA=catedralWorld(-57,0);
+export const CATEDRAL_ENTRADA=catedralWorld(-40.5,0);
+export const CATEDRAL_LLEGADA=catedralWorld(-53,0);
+export function cercaDeCatedral(x,z) {
+  return Math.hypot(x-CATEDRAL_ENTRADA[0],z-CATEDRAL_ENTRADA[1])<32;
+}
+// La escalera y la plataforma comparten estas cotas con el personaje.
+export function alturaCatedral(x,z) {
+  const [a,b]=catedralLocal(x,z);
+  if(a< -50 || a> -38.5 || Math.abs(b)>12) return 0;
+  return Math.min(5,Math.floor((a+50)/.5)+1)*.144;
+}
 export function zonaCatedral(x,z) {
   const [a,b]=catedralLocal(x,z);
   return a>=-80 && a<=49 && Math.abs(b)<27;
 }
 export function cercaDeEntrada(x,z) {
-  return Math.hypot(x-CATEDRAL_ENTRADA[0],z-CATEDRAL_ENTRADA[1])<10;
+  return Math.hypot(x-CATEDRAL_ENTRADA[0],z-CATEDRAL_ENTRADA[1])<3.5;
+}
+export function enUmbralCatedral(x,z) {
+  const [a,b]=catedralLocal(x,z);
+  return a>=-39.05 && a<=-38.5 && Math.abs(b)<1.5;
 }
 export function pasoCatedral(x,z,allowed) {
   const [a,b]=catedralLocal(x,z);
-  if(a>=-47.5 && a<=47.5 && Math.abs(b)<23.5) return false;
-  return (a>=-74 && a< -47.5 && Math.abs(b)<21) || allowed(x,z);
+  if(a>=-47.5 && a<=47.5 && Math.abs(b)<23.5)
+    return a<=-38.5 && Math.abs(b)<=12;
+  return (a>=-82 && a< -47.5 && Math.abs(b)<21) || allowed(x,z);
 }
 
 // La nave central y los pasillos laterales se comunican en los extremos.
@@ -60,12 +75,110 @@ export function crearCatedral(T,world,canvas) {
     box(brick,-31,36,z,6,8,6);
   }
   box(dark,-32.1,3,0,.25,6,4);
+  const atrio=new T.Group();exterior.add(atrio);
+  const paving=new T.MeshLambertMaterial({color:0x343b41});
+  const nosing=new T.MeshLambertMaterial({color:0x51565a});
+  // Ladrillo y juntas a escala de la fachada fotografiada.
+  const pixels=new Uint8Array(256*256*4);
+  for(let y=0;y<256;y++) for(let x=0;x<256;x++) {
+    const row=Math.floor(y/16),u=(x+(row%2)*32)%64,v=y%16;
+    const joint=u<2 || v<2;
+    const noise=Math.sin((Math.floor((x+(row%2)*32)/64)+row*13)*41.7)*5;
+    const rgb=joint?[151,124,101]:[173+noise,112+noise,82+noise];
+    const i=(y*256+x)*4;pixels.set([...rgb,255],i);
+  }
+  const brickMap=new T.DataTexture(pixels,256,256,T.RGBAFormat);
+  brickMap.colorSpace=T.SRGBColorSpace;brickMap.wrapS=brickMap.wrapT=T.RepeatWrapping;
+  brickMap.repeat.set(8,7);brickMap.magFilter=T.LinearFilter;
+  brickMap.minFilter=T.LinearMipMapLinearFilter;brickMap.generateMipmaps=true;brickMap.needsUpdate=true;
+  const brickFront=new T.MeshLambertMaterial({map:brickMap});
+  const trim=new T.MeshLambertMaterial({color:0xc28a69});
+  const shadow=new T.MeshLambertMaterial({color:0x392b24});
+  const door=new T.MeshLambertMaterial({color:0x493024});
+  function block(parent,mat,x,y,z,w,h,d) {
+    const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z);parent.add(m);return m;
+  }
+  // Zócalo continuo, a ras de la calle.
+  block(exterior,stone,0,-.13,0,93.5,.34,45.8);
+  for(let i=0;i<5;i++) {
+    const x=-50+(i+.5)*.5,h=(i+1)*.144;
+    block(atrio,paving,x,h/2,0,.5,h,24);
+    block(atrio,nosing,x-.22,h-.018,0,.06,.036,24);
+  }
+  block(atrio,paving,(-47.5-38.5)/2,.36,0,9,.72,24);
+  // Juntas del pavimento oscuro de las fotografías.
+  for(let z=-11;z<=11;z+=2) block(atrio,nosing,-43,.724,z,8.9,.008,.018);
+  for(let x=-47;x< -38.5;x+=2) block(atrio,nosing,x,.724,0,.018,.008,24);
+  // Frente de ladrillo entre las torres, con tres puertas de arco.
+  block(atrio,brickFront,-37.4,8.3,0,2.4,15.2,22);
+  block(atrio,trim,-38.65,8.4,0,.38,.35,22.5);
+  block(atrio,trim,-38.65,15.9,0,.42,.5,22.8);
+  function arch(z,width,height) {
+    const r=width/2,base=.73,shoulder=base+height-r;
+    const sh=new T.Shape();sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,height-r);
+    sh.absarc(0,height-r,r,0,Math.PI,false);sh.lineTo(-r,0);
+    const m=new T.Mesh(new T.ShapeGeometry(sh),z===0?shadow:door);
+    m.rotation.y=-Math.PI/2;m.position.set(-38.615,base,z);atrio.add(m);
+    const ring=new T.Mesh(new T.TorusGeometry(r+.16,.17,6,32,Math.PI),trim);
+    ring.rotation.y=-Math.PI/2;ring.position.set(-38.75,shoulder,z);atrio.add(ring);
+    for(const side of [-1,1]) block(atrio,trim,-38.74,(base+shoulder)/2,z+side*(r+.16),
+      .32,shoulder-base,.32);
+  }
+  for(const z of [-7,0,7]) arch(z,z===0?3.3:2.3,z===0?5.7:4.7);
+  // Medallones y molduras de los paños entre las puertas.
+  for(const z of [-4.9,4.9]) {
+    for(const r of [.52,.76,1.02]) {
+      const ring=new T.Mesh(new T.TorusGeometry(r,.075,5,24),trim);
+      ring.rotation.y=-Math.PI/2;ring.position.set(-38.68,4,z);atrio.add(ring);
+    }
+  }
+  for(const y of [8.05,8.65,15.45]) block(atrio,trim,-38.75,y,0,.38,.14,22.5);
+  for(const z of [-9.8,-4.1,4.1,9.8]) {
+    block(atrio,trim,-38.65,11.7,z,.30,5.5,.27);
+    block(atrio,trim,-38.75,14.4,z,.48,.32,.65);
+  }
+  block(atrio,trim,-38.67,10.5,0,.3,.28,3.1);
+  for(const z of [-1.18,1.18]) block(atrio,trim,-38.67,12.5,z,.3,3.4,.2);
+
+  for(const z of [-10,-4.2,4.2,10]) {
+    const col=new T.Mesh(new T.CylinderGeometry(.32,.4,7.1,12),trim);
+    col.position.set(-38.85,4.35,z);atrio.add(col);
+    block(atrio,trim,-38.85,1,z,1,.55,1);
+    block(atrio,trim,-38.85,7.8,z,.95,.42,.95);
+  }
+  const ped=new T.Shape();ped.moveTo(-11,0);ped.lineTo(11,0);ped.lineTo(0,4.2);ped.closePath();
+  const gable=new T.Mesh(new T.ShapeGeometry(ped),brickFront);
+  gable.rotation.y=-Math.PI/2;gable.position.set(-38.63,16.1,0);atrio.add(gable);
+  block(atrio,shadow,-38.65,12.3,0,.12,2.2,1.8);
   let exteriorPromise=null,interiorPromise=null,inside=false,interiorScene=null;
   let x=2,z=0,yaw=0,pitch=0,pointer=null,lastX=0,lastY=0;
   function cargarExterior() {
     if(!exteriorPromise) exteriorPromise=loader.loadAsync('./assets/catedral-exterior.glb').then(g=>{
       const model=g.scene;model.scale.set(scale,scale,scale*.88);
-      model.position.y=.242*scale;exterior.add(model);fallback.visible=false;
+      model.position.y=.242*scale;
+      // La maqueta está inclinada unos 3,7 grados sobre su eje longitudinal.
+      // Se nivela antes de apoyarla sobre la cota de la calle.
+      const level=new T.Group();level.rotation.z=Math.atan(.0645);level.position.y=.25;
+      level.add(model);level.updateMatrixWorld(true);
+      // El volumen central de la maqueta ocupa el atrio. Se retira para abrir el acceso.
+      level.traverse(o=>{
+        if(!o.isMesh) return;
+        const g=o.geometry.clone(),pos=g.getAttribute('position'),idx=g.index;
+        const count=idx?idx.count:pos.count,keep=[],v=new T.Vector3(),c=new T.Vector3();
+        for(let i=0;i+2<count;i+=3) {
+          c.set(0,0,0);
+          for(let j=0;j<3;j++) {
+            v.fromBufferAttribute(pos,idx?idx.getX(i+j):i+j).applyMatrix4(o.matrixWorld);
+            c.add(v);
+          }
+          c.multiplyScalar(1/3);
+          if(c.x< -38.9 && Math.abs(c.z)<5.2 && c.y<22) continue;
+          for(let j=0;j<3;j++) keep.push(idx?idx.getX(i+j):i+j);
+        }
+        if(keep.length!==count) {g.setIndex(keep);g.clearGroups();o.geometry=g;}
+      });
+      exterior.add(level);fallback.visible=false;
     }).catch(()=>{exteriorPromise=null;});
     return exteriorPromise;
   }
@@ -107,5 +220,3 @@ export function crearCatedral(T,world,canvas) {
   }
   return {cargarExterior,entrar,salir,actualizar,get inside(){return inside;},get scene(){return interiorScene;}};
 }
-
-

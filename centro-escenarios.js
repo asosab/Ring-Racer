@@ -1,3 +1,4 @@
+import {crearPlaza24,geometriaPalma} from './plaza-24.js';
 // Escenografía estática del centro. Coordenadas locales en metros, X este y Z sur.
 // Los modelos opcionales son Object3D ya cargados (por ejemplo, escenas de GLB de Tripo).
 const LANDMARKS = {
@@ -35,6 +36,8 @@ function roofGeometry(T) {
 function makeResources(T) {
   const geometries={
     box:new T.BoxGeometry(1,1,1),
+    frond:geometriaPalma(T),
+    leaf:new T.IcosahedronGeometry(.5,1),
     trunk:new T.CylinderGeometry(.38,.5,1,7),
     column:new T.CylinderGeometry(.5,.5,1,8),
     crown:new T.IcosahedronGeometry(.5,0),
@@ -241,7 +244,9 @@ export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], mode
   landmarks.forEach(item=>{
     if(!finitePoint(item)) return;
     const spec=LANDMARKS[item.id]||{type:'plazuela',width:40,depth:40};
-    landmark(batch,T,group,item,spec,models,evitarObstaculos);
+    if(item.id==='plaza-24-de-septiembre' && item.polygon?.length>=3)
+      crearPlaza24(T,group,batch,item,models,inside);
+    else landmark(batch,T,group,item,spec,models,evitarObstaculos);
   });
   const chunks=new Map(), chunkSize=180;
   facades.forEach((f,i)=>{

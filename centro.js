@@ -1,3 +1,4 @@
+import {bloqueaPlaza24} from './plaza-24.js';
 import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {loadWalkingSource} from './walking-models.js';
 import {gameApiUrl} from './game-api.js?v=shared-2';
@@ -18,7 +19,7 @@ import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';
 import {mergeRigidParts} from './rigid-parts.js';
-import {CATEDRAL,CATEDRAL_ENTRADA,cercaDeEntrada,pasoCatedral,zonaCatedral,crearCatedral} from './catedral.js';
+import {CATEDRAL,CATEDRAL_ENTRADA,CATEDRAL_LLEGADA,cercaDeEntrada,cercaDeCatedral,enUmbralCatedral,alturaCatedral,pasoCatedral,zonaCatedral,crearCatedral} from './catedral.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('world');
@@ -139,7 +140,7 @@ async function loadWorld() {
 }
 async function loadModels() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models={};
-  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb'})) {
+  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb',estatua:'./assets/ignacio-warnes-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
 
@@ -244,7 +245,7 @@ async function start() {
   }
   for(const field of Object.values(fields))field.addEventListener('change',updateProfile);
   let messagesKey='';
-  const room=createSocialRoom(()=>({area:'centro',x,z,y:altilloHeight(x,z,'centro'),yaw,mounted,name:profile.value.name,
+  const room=createSocialRoom(()=>({area:'centro',x,z,y:Math.max(altilloHeight(x,z,'centro'),alturaCatedral(x,z)),yaw,mounted,name:profile.value.name,
     appearance:profile.value.appearance,riding:relayRace?.phase==='running',
     race_player:relayRace?.phase==='running'?relayId:''}), (data,id)=>{
       remoteVisitors=data.visitors.filter(v=>v.id!==id).map(v=>{
@@ -356,7 +357,7 @@ async function start() {
     $('notice').textContent='Saliste de la catedral hacia la plaza.';
     $('street').textContent='Catedral San Lorenzo';
   }
-  entrarCatedral.onclick=async()=>{
+  async function activarEntradaCatedral() {
     if(catedral.inside) {salirCatedral();return;}
     if(cargandoCatedral || !cercaDeEntrada(x,z) || relayRace?.phase==='running')return;
     cargandoCatedral=true;entrarCatedral.disabled=true;
@@ -369,16 +370,22 @@ async function start() {
     } catch {
       $('notice').textContent='No se pudo cargar el interior. Intentá de nuevo.';
     } finally {cargandoCatedral=false;entrarCatedral.disabled=false;}
-  };
+  }
+  entrarCatedral.onclick=activarEntradaCatedral;
   window.addEventListener('keydown',e=>{if(e.code==='Escape' && catedral.inside) salirCatedral();});
   $('travel').onclick=()=>{
     if(relayRace?.phase==='running' || catedral.inside)return;
     balcony=false;$('balcony').textContent='Subir al Altillo';
     dest=places[Number(select.value)];
     if(dest.id===CATEDRAL.id) {
-      setMounted(false);[x,z]=CATEDRAL_ENTRADA;vistaCatedral=true;
+      setMounted(false);[x,z]=CATEDRAL_LLEGADA;vistaCatedral=true;
       yaw=Math.atan2(CATEDRAL.z-z,CATEDRAL.x-x);cameraControls.setYaw(yaw);
       $('notice').textContent='Llegaste a la entrada. Podés entrar a la catedral.';return;
+    }
+    if(dest.id==='plaza-24-de-septiembre') {
+      setMounted(false);x=-179.51;z=25;
+      yaw=Math.atan2(16.99-z,-179.51-x);cameraControls.setYaw(yaw);
+      $('notice').textContent='Llegaste a la plaza 24 de Septiembre.';return;
     }
     const n=nav.nearest(dest.x,dest.z,true);
     if(n){x=n.x;z=n.z;yaw=Math.atan2(dest.z-z,dest.x-x);cameraControls.setYaw(yaw);}
@@ -389,8 +396,8 @@ async function start() {
     const dt=Math.min(.05,(now-previous)/1000);previous=now;
     const steer=Number(keys.has('right'))-Number(keys.has('left'));
     if(catedral.inside && relayRace?.phase==='running') salirCatedral();
-    if(keys.size || catedral.inside || relayRace?.phase==='running' || !cercaDeEntrada(x,z)) vistaCatedral=false;
-    vistaBoton.disabled=catedral.inside || relayRace?.phase==='running' || !cercaDeEntrada(x,z);
+    if(keys.size || catedral.inside || relayRace?.phase==='running' || !cercaDeCatedral(x,z)) vistaCatedral=false;
+    vistaBoton.disabled=catedral.inside || relayRace?.phase==='running' || !cercaDeCatedral(x,z);
     vistaBoton.textContent=vistaCatedral?'Volver al personaje':'Ver fachada de la catedral';
     cameraControls.setEnabled(!catedral.inside && !vistaCatedral && !document.querySelector('dialog[open]') && relayRace?.phase!=='running');
     entrarCatedral.textContent=catedral.inside?'Salir de la catedral':'Entrar a la catedral';
@@ -425,7 +432,8 @@ async function start() {
       const dz=(Math.sin(heading)*forward+Math.cos(heading)*right)/length;
       const step=(mounted?5.2:2.8)*dt;
       if(dx || dz) yaw=Math.atan2(dz,dx);
-      [x,z]=moveAltillo(x,z,dx*step,dz*step,'centro',(a,b)=>pasoCatedral(a,b,nav.allowed),!mounted);
+      [x,z]=moveAltillo(x,z,dx*step,dz*step,'centro',(a,b)=>pasoCatedral(a,b,(px,pz)=>nav.allowed(px,pz) && !bloqueaPlaza24(px,pz)),!mounted);
+      if(!mounted && !cargandoCatedral && enUmbralCatedral(x,z)) void activarEntradaCatedral();
     }
     balcony=altilloHeight(x,z,'centro')>0;
     $('balcony').textContent=balcony?'Ir a la calle':'Ir al acceso del Altillo';
@@ -434,7 +442,7 @@ async function start() {
     if(ridingRace) {displayX+=(x-displayX)*blend;displayZ+=(z-displayZ)*blend;}
     else {displayX=x;displayZ=z;}
     actor.visible=mounted && !vistaCatedral;walker.visible=!mounted && !vistaCatedral;
-    const y=altilloHeight(x,z,'centro');
+    const y=Math.max(altilloHeight(x,z,'centro'),alturaCatedral(x,z));
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
     const moving=!!(team || keys.size);
