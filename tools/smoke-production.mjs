@@ -47,7 +47,7 @@ try {
   const cathedral=await (await get(pages,'catedral.js')).text();
   assert.ok(cathedral.includes('interiorPermitido'),'Falta el recorrido de la catedral');
   assert.match(scene,/crearCatedral/,'Falta la catedral en el centro');
-  for (const name of ['catedral-exterior','catedral-interior','ignacio-warnes-tripo']) {
+  for (const name of ['catedral-exterior','catedral-interior','catedral-remate-tripo','ignacio-warnes-tripo']) {
     const data=await firstBytes(pages,'assets/'+name+'.glb',4);
     assert.equal(String.fromCharCode(...data),'glTF',name);
     console.log('OK modelo',name);
@@ -56,6 +56,11 @@ try {
   assert.ok(cathedral.includes('BASES_CAMPANARIOS'),'Faltan los apoyos de los campanarios');
   const recorte=await (await get(pages,'catedral-recorte.js')).text();
   assert.ok(recorte.includes('recortarBajoCampanarios'),'Falta el recorte de las superficies inclinadas');
+  assert.ok(cathedral.includes('ajustarRemateTripo') && cathedral.includes('Aceras laterales'),'Falta la integración de la catedral');
+  const lots=await (await get(pages,'centro-lotes.js')).text();
+  const navigation=await (await get(pages,'centro-navegacion.js')).text();
+  assert.ok(lots.includes('lotesCruzan') && navigation.includes('dentroLote'),'Falta la navegación por parcelas');
+  assert.ok((await (await get(pages,'centro.js')).text()).includes('createNavigation(roads,data.landmarks,facades)'),'Faltan las colisiones de las casas');
   const plaza=await (await get(pages,'plaza-24.js')).text();
   const plazaData=await (await get(pages,'plaza-24-datos.js')).text();
   assert.ok(plaza.includes('crearPlaza24') && plazaData.includes('palms'),'Falta la plaza actualizada');

@@ -1,3 +1,4 @@
+import {loteRect,lotesCruzan,indiceLotes} from './centro-lotes.js';
 import {crearPlaza24,geometriaPalma} from './plaza-24.js';
 // Escenografía estática del centro. Coordenadas locales en metros, X este y Z sur.
 // Los modelos opcionales son Object3D ya cargados (por ejemplo, escenas de GLB de Tripo).
@@ -98,10 +99,10 @@ function staticModel(T,source) {
 }
 function addModelInstance(T,chunk,template,x,z,yaw,w,d,h) {
   if(!chunk.models.has(template)) chunk.models.set(template,[]);
-  const scale=Math.min(w/template.size.x,d/template.size.z,h/template.size.y);
+  const scale=new T.Vector3(w/template.size.x,h/template.size.y,d/template.size.z);
   const fitted=new T.Matrix4().compose(
-    new T.Vector3(-template.center.x*scale,-template.minY*scale,-template.center.z*scale),
-    new T.Quaternion(),new T.Vector3(scale,scale,scale));
+    new T.Vector3(-template.center.x*scale.x,-template.minY*scale.y,-template.center.z*scale.z),
+    new T.Quaternion(),scale);
   const placement=new T.Matrix4().compose(new T.Vector3(x,.04,z),
     new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw),new T.Vector3(1,1,1));
   chunk.models.get(template).push(placement.multiply(fitted));
@@ -261,6 +262,16 @@ export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], mode
         detailed:makeBatches(T,near,resources),simple:makeBatches(T,far,resources)});
     }
     const chunk=chunks.get(key);
+    // Los muros medianeros cierran los espacios entre casas y el fondo de cada parcela.
+    const yaw=f.rotation||0,w=f.width||16,d=f.depth||10;
+    for(const batch of [chunk.detailed,chunk.simple]) {
+      function wall(lx,lz,sx,sz) {
+        const [x,z]=transform(f.x,f.z,yaw,lx,lz);
+        batch.add('box',0xb89775,x,1.25,z,sx,2.5,sz,yaw);
+        if(batch===chunk.detailed) batch.add('box',0xd0af88,x,2.52,z,sx+.06,.12,sz+.06,yaw);
+      }
+      wall(-w/2,0,.18,d);wall(w/2,0,.18,d);wall(0,-d/2,w,.18);
+    }
     if(model && !templates.has(model)) templates.set(model,staticModel(T,model));
     const template=model && templates.get(model);
     if(template) addModelInstance(T,chunk,template,f.x,f.z,f.rotation||0,f.width||10,f.depth||8,f.height||5.4);
@@ -282,48 +293,48 @@ export function createCentroEscenarios(T, scene, {landmarks=[], facades=[], mode
   return group;
 }
 
-// Distribuye fachadas orientadas hacia la calle sin ocupar otros caminos ni plazas.
-// roads: [{points:[{x,z}|[x,z]],width}], landmarks: [{x,z,width,depth}].
-export function createFacadeLayout(roads, {landmarks=[], spacing=14, setback=3, depth=8, max=5000}={}) {
-  const segments=[];
+
+// Las parcelas se alinean con cada tramo de calle y comparten sus límites laterales.
+export function createFacadeLayout(roads, {landmarks=[], spacing=16, setback=1.5, depth=10, max=5000}={}) {
+  const streets=indiceLotes(),occupied=indiceLotes(),segments=[];
   roads.forEach((road,id)=>{
     const pts=(road.points||[]).map(point).filter(finitePoint);
     for(let i=1;i<pts.length;i++) {
       const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z);
-      if(len>.01) segments.push({a,b,len,id,width:road.width||8});
+      if(len<.01) continue;
+      const dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
+      const segment={a,b,len,dx,dz,id,width:road.width||8};
+      const rect=loteRect((a.x+b.x)/2,(a.z+b.z)/2,len,segment.width,Math.atan2(-dz,dx));
+      streets.add(rect,segment);segments.push(segment);
     }
   });
-  const distanceToSegment=(x,z,s)=>{
-    const dx=s.b.x-s.a.x,dz=s.b.z-s.a.z;
-    const t=Math.max(0,Math.min(1,((x-s.a.x)*dx+(z-s.a.z)*dz)/(s.len*s.len)));
-    return Math.hypot(x-s.a.x-t*dx,z-s.a.z-t*dz);
-  };
-  const grid=new Map(), cell=32;
-  const key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
-  function nearby(x,z) {
-    const a=[];
-    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++)
-      a.push(...(grid.get(key(x+i*cell,z+j*cell))||[]));
-    return a;
+  for(const l of landmarks) {
+    if(!finitePoint(l)) continue;
+    const polygon=(l.polygon||[]).map(point).filter(finitePoint);
+    let rect;
+    if(polygon.length>=3) {
+      const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);
+      const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+      rect=loteRect((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0);
+    } else rect=loteRect(l.x,l.z,l.width||50,l.depth||50,l.yaw||0);
+    occupied.add(rect);
   }
   const output=[];
-  // Mantiene la distancia acumulada a lo largo de cada calle.
-  let last=-1, next=spacing/2;
+  let last=-1,next=spacing/2;
   for(const s of segments) {
-    if(s.id!==last) {last=s.id; next=spacing/2;}
+    if(s.id!==last) {last=s.id;next=spacing/2;}
     for(let t=next;t<s.len;t+=spacing) {
-      const dx=(s.b.x-s.a.x)/s.len, dz=(s.b.z-s.a.z)/s.len;
       for(const side of [-1,1]) {
         if(output.length>=max) return output;
-        const nx=-dz*side,nz=dx*side, offset=s.width/2+setback+depth/2;
-        const x=s.a.x+dx*t+nx*offset,z=s.a.z+dz*t+nz*offset;
-        const width=spacing-1.5, radius=Math.hypot(width,depth)/2;
-        if(segments.some(q=>q.id!==s.id && distanceToSegment(x,z,q)<q.width/2+radius)) continue;
-        if(landmarks.some(l=>Math.abs(x-l.x)<(l.width||50)/2+radius && Math.abs(z-l.z)<(l.depth||50)/2+radius)) continue;
-        if(nearby(x,z).some(q=>Math.hypot(x-q.x,z-q.z)<radius+q.radius-.5)) continue;
-        const f={x,z,width,depth,height:5.4,rotation:Math.atan2(-nx,-nz),style:Math.floor(hash(output.length+11)*3)};
-        output.push(f);
-        const k=key(x,z); if(!grid.has(k)) grid.set(k,[]); grid.get(k).push({x,z,radius});
+        const nx=-s.dz*side,nz=s.dx*side,offset=s.width/2+setback+depth/2;
+        const x=s.a.x+s.dx*t+nx*offset,z=s.a.z+s.dz*t+nz*offset;
+        const width=spacing-.10,rotation=Math.atan2(-nx,-nz);
+        const rect=loteRect(x,z,width,depth,rotation);
+        if(streets.query(rect).some(q=>q.value!==s && lotesCruzan(rect,q.rect,.02))) continue;
+        if(occupied.query(rect).some(q=>lotesCruzan(rect,q.rect,.04))) continue;
+        const i=output.length;
+        output.push({x,z,width,depth,height:7.5+hash(i+29)*1.5,rotation,style:Math.floor(hash(i+11)*3)});
+        occupied.add(rect);
       }
     }
     const remainder=(s.len-next)%spacing;

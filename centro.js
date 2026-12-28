@@ -146,7 +146,8 @@ async function loadModels() {
 
   if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
-  if(models.facade) models.facade=orientFacade(models.facade);
+  // Esta casa de Tripo tiene el corredor hacia +Z en su orientación original.
+  if(models.facade) models.facade=orientFacade(models.facade,0);
   return models;
 }
 async function start() {
@@ -154,8 +155,8 @@ async function start() {
     Promise.all(['hombre','mujer'].map(sex=>loadWalkingSource(sex).catch(()=>loadRiderSource(sex).catch(()=>null))))]);
   const figures={hombre:figureSources[0],mujer:figureSources[1]};
   const roads=data.roads.map(r=>({...r,width:roadWidth(r.kind)}));
-  const nav=createNavigation(roads,data.landmarks);
   const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace,CATEDRAL]});
+  const nav=createNavigation(roads,data.landmarks,facades);
   const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models,evitarObstaculos:zonaCatedral});
   roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo,models.rail);sortijaMarker();
   const catedral=crearCatedral(T,scene,canvas);catedral.cargarExterior();

@@ -1,4 +1,5 @@
 import {recortarBajoCampanarios} from './catedral-recorte.js';
+import {ajustarRemateTripo} from './catedral-campanario.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/meshopt_decoder.module.js';
 
@@ -29,6 +30,7 @@ export function cercaDeCatedral(x,z) {
 // La escalera y la plataforma comparten estas cotas con el personaje.
 export function alturaCatedral(x,z) {
   const [a,b]=catedralLocal(x,z);
+  if(a>=-46.75 && a<=46.75 && Math.abs(b)>=19.35 && Math.abs(b)<=24.5) return .12;
   if(a< -50 || a> -38.5 || Math.abs(b)>12) return 0;
   return Math.min(5,Math.floor((a+50)/.5)+1)*.144;
 }
@@ -45,6 +47,7 @@ export function enUmbralCatedral(x,z) {
 }
 export function pasoCatedral(x,z,allowed) {
   const [a,b]=catedralLocal(x,z);
+  if(a>=-46.75 && a<=46.75 && Math.abs(b)>=19.35 && Math.abs(b)<=24.5) return true;
   if(a>=-47.5 && a<=47.5 && Math.abs(b)<23.5)
     return a<=-38.5 && Math.abs(b)<=12;
   return (a>=-82 && a< -47.5 && Math.abs(b)<21) || allowed(x,z);
@@ -108,7 +111,30 @@ export function crearCatedral(T,world,canvas) {
     m.position.set(x,y,z);parent.add(m);return m;
   }
   // Zócalo continuo, a ras de la calle.
-  block(exterior,stone,0,-.13,0,93.5,.34,45.8);
+  block(exterior,stone,0,-.13,0,93.5,.34,40.8);
+  // Aceras laterales a nivel de calle, con bordillo y juntas de losas.
+  const sidewalkPixels=new Uint8Array(128*128*4);
+  for(let y=0;y<128;y++) for(let x=0;x<128;x++) {
+    const row=Math.floor(y/32),u=(x+(row%2)*32)%64,v=y%32;
+    const joint=u<2 || v<2;
+    const n=Math.sin((Math.floor((x+(row%2)*32)/64)+row*7)*19.3)*3;
+    const rgb=joint?[125,117,103]:[170+n,156+n,134+n];
+    sidewalkPixels.set([...rgb,255],(y*128+x)*4);
+  }
+  const sidewalkMap=new T.DataTexture(sidewalkPixels,128,128,T.RGBAFormat);
+  sidewalkMap.colorSpace=T.SRGBColorSpace;
+  sidewalkMap.wrapS=sidewalkMap.wrapT=T.RepeatWrapping;
+  sidewalkMap.repeat.set(23.375,1.025);
+  sidewalkMap.magFilter=T.LinearFilter;sidewalkMap.minFilter=T.LinearMipMapLinearFilter;
+  sidewalkMap.generateMipmaps=true;sidewalkMap.needsUpdate=true;
+  const sidewalkMat=new T.MeshLambertMaterial({map:sidewalkMap});
+  for(const side of [-1,1]) {
+    block(exterior,stone,0,-.05,side*21,93.5,.24,7);
+    const tiles=new T.Mesh(new T.PlaneGeometry(93.5,7),sidewalkMat);
+    tiles.rotation.x=-Math.PI/2;tiles.position.set(0,.12,side*21);exterior.add(tiles);
+    block(exterior,stone,0,.015,side*24.35,93.5,.21,.30);
+    block(exterior,stone,0,.015,side*17.55,93.5,.21,.16);
+  }
   for(let i=0;i<5;i++) {
     const x=-50+(i+.5)*.5,h=(i+1)*.144;
     block(atrio,paving,x,h/2,0,.5,h,24);
@@ -158,6 +184,19 @@ export function crearCatedral(T,world,canvas) {
     baseMamposteria(outline,baseBrick,-.16,ALTURA_BASE_CAMPANARIO-.06,'base-campanario-'+i);
     baseMamposteria(rim,stone,-.18,.52);
     baseMamposteria(rim,stone,5.42,.23);
+  }
+  // El zócalo lateral sostiene los muros donde la captura termina en pendiente.
+  const sideMap=towerMap.clone();sideMap.repeat.set(35,1.9);sideMap.needsUpdate=true;
+  const sideStone=new T.MeshLambertMaterial({map:sideMap});
+  const sideTrim=new T.MeshLambertMaterial({color:0xb58c72});
+  for(const side of [-1,1]) {
+    block(exterior,sideStone,5.8,1.95,side*18.15,76.8,4.2,2.1);
+    block(exterior,sideTrim,5.8,4.08,side*18.15,77,.25,2.2);
+    block(exterior,sideTrim,5.8,.20,side*18.15,77,.40,2.2);
+    for(let a=-30;a<=43;a+=5.2) {
+      block(exterior,sideStone,a,2.05,side*19.19,.48,3.85,.22);
+      block(exterior,sideTrim,a,3.94,side*19.22,.64,.20,.27);
+    }
   }
 
   const wall=new T.Mesh(new T.ExtrudeGeometry(front,{depth:2.4,bevelEnabled:false}),
@@ -211,7 +250,11 @@ export function crearCatedral(T,world,canvas) {
   let exteriorPromise=null,interiorPromise=null,inside=false,interiorScene=null;
   let x=2,z=0,yaw=0,pitch=0,pointer=null,lastX=0,lastY=0;
   function cargarExterior() {
-    if(!exteriorPromise) exteriorPromise=loader.loadAsync('./assets/catedral-exterior.glb').then(g=>{
+    if(!exteriorPromise) exteriorPromise=Promise.all([
+      loader.loadAsync('./assets/catedral-exterior.glb'),
+      loader.loadAsync('./assets/catedral-remate-tripo.glb').catch(()=>null)
+    ]).then(([g,tripo])=>{
+      const remate=tripo && ajustarRemateTripo(T,tripo.scene);
       const model=g.scene;model.scale.set(scale,scale,scale*.88);
       model.position.y=.242*scale;
       // La maqueta está inclinada unos 3,7 grados sobre su eje longitudinal.
@@ -219,11 +262,26 @@ export function crearCatedral(T,world,canvas) {
       const level=new T.Group();level.rotation.z=Math.atan(.0645);level.position.y=.25;
       level.add(model);level.updateMatrixWorld(true);
       // El volumen central de la maqueta ocupa el atrio. Se retira para abrir el acceso.
+      const towers=new T.Group();towers.name='campanario-derecho-reflejado';
+      const reflection=new T.Matrix4().makeScale(1,1,-1);
       level.traverse(o=>{
         if(!o.isMesh) return;
+        const towerGeometry=recortarBajoCampanarios(T,o.geometry,o.matrixWorld,true,remate?42.35:55);
+        if(towerGeometry.index.count) {
+          const tower=new T.Mesh(towerGeometry,o.material);
+          tower.matrixAutoUpdate=false;
+          tower.matrix.copy(reflection).multiply(o.matrixWorld);
+          towers.add(tower);
+        }
         o.geometry=recortarBajoCampanarios(T,o.geometry,o.matrixWorld);
       });
-      exterior.add(level);fallback.visible=false;
+      exterior.add(level,towers);
+      if(remate) {
+        exterior.add(remate);
+        const collar=new T.Mesh(new T.CylinderGeometry(1,1,.22,24),stone);
+        collar.scale.set(1.25,1,1.12);collar.position.set(-38.22,42.25,14.755);exterior.add(collar);
+      }
+      fallback.visible=false;
     }).catch(()=>{exteriorPromise=null;});
     return exteriorPromise;
   }
