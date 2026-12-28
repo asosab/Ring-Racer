@@ -1,3 +1,4 @@
+import {sortijaSpectator,sortijaFocus} from './spectator-view.js';
 import {RaceMotion} from './race-motion.js?v=motion-1';
 import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {streetView} from './street-movement.js';
@@ -738,7 +739,7 @@ if(launchParams.has('continuar')) {
 }
 setInterval(async()=>{
   if(state.phase==='idle' || state.phase==='finished') {
-    watched=await client.current(); watchSync=performance.now();
+    watched=sortijaSpectator(await client.current()); watchSync=performance.now();
   }
 },1500);
 function actor(key,look={}) {
@@ -824,7 +825,7 @@ function frame(now) {
   const own=state.running ? motion.ownPosition(ownId,now,dt,{...input,sprint},state) : null;
   const ownX=own?.x ?? state.x;
   const ownZ=own?.z ?? state.lane;
-  const observed=state.running?null:(snapshot ? snapshot.spectating : watched);
+  const observed=state.running?null:sortijaSpectator(snapshot ? snapshot.spectating : watched);
   const effectsRace=state.running ? snapshot : observed;
   if(effectsRace) {
     const sync=effectsRace===watched ? clamp((now-watchSync)/1000,0,1.5) : elapsedSync;
@@ -877,7 +878,7 @@ function frame(now) {
   lance.position.x = thrusting ? .65 : .36;
   people.forEach((p,i) => { p.rotation.z = Math.sin(clock*1.4+i) * .018; });
   prizeWinner.visible=state.finished && !!snapshot?.players.some(p=>p.hits);
-  const focus=observed ? observed.players.reduce((s,p)=>s+p.x,0)/observed.players.length : ownX;
+  const focus=sortijaFocus(observed,Number.isFinite(ownX)?ownX:-6);
   if(state.running) {
     camera.position.set(focus-5.3,2.7,ownZ+.10);
     camera.lookAt(focus+5.5,1.72,ownZ*.78);
