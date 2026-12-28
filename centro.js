@@ -380,7 +380,7 @@ async function start() {
     if(dest.id===CATEDRAL.id) {
       setMounted(false);[x,z]=CATEDRAL_LLEGADA;vistaCatedral=true;
       yaw=Math.atan2(CATEDRAL.z-z,CATEDRAL.x-x);cameraControls.setYaw(yaw);
-      $('notice').textContent='Llegaste a la entrada. Podés entrar a la catedral.';return;
+      $('notice').textContent='Llegaste frente a la catedral. Subí los peldaños y cruzá la puerta central.';return;
     }
     if(dest.id==='plaza-24-de-septiembre') {
       setMounted(false);x=-179.51;z=25;

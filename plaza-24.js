@@ -1,5 +1,10 @@
+import {CATEDRAL} from './catedral.js';
 import {plazaDatos} from './plaza-24-datos.js';
 
+export const ESTATUA_WARNES={x:-179.51,z:16.99};
+export function orientacionEstatua() {
+  return Math.atan2(CATEDRAL.x-ESTATUA_WARNES.x,CATEDRAL.z-ESTATUA_WARNES.z);
+}
 export function bloqueaPlaza24(x,z) {
   if(Math.abs(x+179.51)<1.8 && Math.abs(z-16.99)<1.8) return true;
   if(Math.hypot(x+208,z-43)<3) return true;
@@ -72,6 +77,7 @@ export function crearPlaza24(T,group,batch,item,models,inside) {
     const s=3.2/size.y,root=new T.Group(),fit=new T.Group();
     fit.scale.setScalar(s);fit.position.set(-c.x*s,-b.min.y*s,-c.z*s);
     fit.add(source.clone(true));root.add(fit);root.position.set(sx,4.64,sz);
+    root.rotation.y=orientacionEstatua();
     group.add(root);return true;
   }
   if(!models.estatua || !statue(models.estatua)) {

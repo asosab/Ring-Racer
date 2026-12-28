@@ -1,10 +1,12 @@
+import * as T from '../vendor/three.module.js';
+import {crearCatedral,CATEDRAL} from '../catedral.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CATEDRAL_ENTRADA,CATEDRAL_LLEGADA,catedralWorld,alturaCatedral,cercaDeEntrada,enUmbralCatedral,pasoCatedral} from '../catedral.js';
 import {createNavigation} from '../centro-navegacion.js';
 import {moveAltillo} from '../altillo-historico.js';
-import {bloqueaPlaza24} from '../plaza-24.js';
+import {bloqueaPlaza24,orientacionEstatua,ESTATUA_WARNES} from '../plaza-24.js';
 import {plazaDatos} from '../plaza-24-datos.js';
 
 const world=JSON.parse(readFileSync(new URL('../geografia/centro.json',import.meta.url),'utf8'));
@@ -46,3 +48,15 @@ test('el monumento y los elementos cartografiados ocupan la plaza',()=>{
   assert.equal(glb.readUInt32LE(8),glb.length);
 });
 
+
+test('las tres puertas están abiertas y la estatua mira a la catedral',()=>{
+  const scene=new T.Scene();
+  crearCatedral(T,scene,{addEventListener(){}});
+  let openings=0;
+  scene.traverse(o=>{if(o.geometry?.type==='ExtrudeGeometry') openings+=o.geometry.parameters.shapes.holes.length;});
+  assert.equal(openings,3);
+  const angle=orientacionEstatua();
+  const dx=CATEDRAL.x-ESTATUA_WARNES.x,dz=CATEDRAL.z-ESTATUA_WARNES.z;
+  assert.ok(Math.abs(Math.sin(angle)*dz-Math.cos(angle)*dx)<1e-8);
+  assert.ok(Math.sin(angle)*dx+Math.cos(angle)*dz>0);
+});

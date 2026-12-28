@@ -111,15 +111,34 @@ export function crearCatedral(T,world,canvas) {
   for(let z=-11;z<=11;z+=2) block(atrio,nosing,-43,.724,z,8.9,.008,.018);
   for(let x=-47;x< -38.5;x+=2) block(atrio,nosing,x,.724,0,.018,.008,24);
   // Frente de ladrillo entre las torres, con tres puertas de arco.
-  block(atrio,brickFront,-37.4,8.3,0,2.4,15.2,22);
+  const front=new T.Shape();
+  front.moveTo(-11,.7);front.lineTo(11,.7);front.lineTo(11,15.9);
+  front.lineTo(-11,15.9);front.closePath();
+  for(const z of [-7,0,7]) {
+    const width=z===0?3.3:2.3,height=z===0?5.7:4.7,r=width/2;
+    const opening=new T.Path();opening.moveTo(z-r,.73);
+    opening.lineTo(z-r,.73+height-r);
+    opening.absarc(z,.73+height-r,r,Math.PI,0,true);
+    opening.lineTo(z+r,.73);opening.closePath();front.holes.push(opening);
+  }
+  const wallMap=brickMap.clone();wallMap.repeat.set(1/2.2,1/2.24);wallMap.needsUpdate=true;
+  const wall=new T.Mesh(new T.ExtrudeGeometry(front,{depth:2.4,bevelEnabled:false}),
+    new T.MeshLambertMaterial({map:wallMap}));
+  wall.rotation.y=-Math.PI/2;wall.position.x=-36.2;atrio.add(wall);
+
   block(atrio,trim,-38.65,8.4,0,.38,.35,22.5);
   block(atrio,trim,-38.65,15.9,0,.42,.5,22.8);
   function arch(z,width,height) {
     const r=width/2,base=.73,shoulder=base+height-r;
-    const sh=new T.Shape();sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,height-r);
-    sh.absarc(0,height-r,r,0,Math.PI,false);sh.lineTo(-r,0);
-    const m=new T.Mesh(new T.ShapeGeometry(sh),z===0?shadow:door);
-    m.rotation.y=-Math.PI/2;m.position.set(-38.615,base,z);atrio.add(m);
+    // Las hojas quedan abiertas hacia el interior, junto a las jambas.
+    for(const side of [-1,1]) {
+      block(atrio,door,-38.4+width/4,base+(height-r)/2,z+side*(r-.09),
+        width/2,height-r,.13);
+      block(atrio,shadow,-36.1,base+height/2,z+side*(r+.08),4.3,height,.16);
+    }
+    block(atrio,paving,-36.1,.69,z,4.3,.06,width);
+    block(atrio,shadow,-36.1,base+height,z,4.3,.2,width);
+    block(atrio,shadow,-33.95,base+height/2,z,.2,height,width);
     const ring=new T.Mesh(new T.TorusGeometry(r+.16,.17,6,32,Math.PI),trim);
     ring.rotation.y=-Math.PI/2;ring.position.set(-38.75,shoulder,z);atrio.add(ring);
     for(const side of [-1,1]) block(atrio,trim,-38.74,(base+shoulder)/2,z+side*(r+.16),
@@ -174,6 +193,8 @@ export function crearCatedral(T,world,canvas) {
           }
           c.multiplyScalar(1/3);
           if(c.x< -38.9 && Math.abs(c.z)<5.2 && c.y<22) continue;
+          if(c.x< -34.5 && c.x> -47.5 && c.y>.72 && c.y<7 &&
+            [-7,0,7].some(z=>Math.abs(c.z-z)<(z===0?1.8:1.3))) continue;
           for(let j=0;j<3;j++) keep.push(idx?idx.getX(i+j):i+j);
         }
         if(keep.length!==count) {g.setIndex(keep);g.clearGroups();o.geometry=g;}
