@@ -17,10 +17,10 @@ export function ajustarRemateTripo(T,source) {
   if(bounds.isEmpty()) return null;
   const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
   if(size.x<=0 || size.y<=0 || size.z<=0) return null;
-  const scale=new T.Vector3(2.45/size.x,5.05/size.y,2.2/size.z);
+  const scale=new T.Vector3(2.45/size.x,5.85/size.y,2.2/size.z);
   const fitted=new T.Group();
   fitted.scale.copy(scale);
-  fitted.position.set(-38.22-center.x*scale.x,42.15-bounds.min.y*scale.y,14.755-center.z*scale.z);
+  fitted.position.set(-38.22-center.x*scale.x,41.35-bounds.min.y*scale.y,14.755-center.z*scale.z);
   fitted.add(source);
   return fitted;
 }

@@ -278,7 +278,7 @@ export function crearCatedral(T,world,canvas) {
       exterior.add(level,towers);
       if(remate) {
         exterior.add(remate);
-        const collar=new T.Mesh(new T.CylinderGeometry(1,1,.22,24),stone);
+        const collar=new T.Mesh(new T.CylinderGeometry(1,1,.22,24),sideTrim);
         collar.scale.set(1.25,1,1.12);collar.position.set(-38.22,42.25,14.755);exterior.add(collar);
       }
       fallback.visible=false;
