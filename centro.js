@@ -8,12 +8,12 @@ import {createCentroEscenarios,createFacadeLayout} from './centro-escenarios.js'
 import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
-import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
+import {makeHistoricalFigure} from './figura-historica.js?v=walk-sync-1';
 import {loadSharedCharacter} from './tripo-assets.js';
 import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
-import {createCentroPresencia} from './centro-presencia.js?v=tripo-walk-1';
+import {createCentroPresencia} from './centro-presencia.js?v=walk-sync-1';
 import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
 import {loadTripo,fitTripo,orientFacade,fitBuilding} from './centro-modelos.js';

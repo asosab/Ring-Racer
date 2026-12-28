@@ -76,13 +76,28 @@ export function makeHistoricalFigure(source,choice={}) {
   action?.play();
   const idle=mixer?.clipAction(walk.clone());
   idle?.play();
+  const hips=findBone(model,'Hips'),restPosition=wrapper.position.clone();
+  const travel=new T.Vector3();
+  if(action && hips) {
+    // Tripo exports a travelling walk. Measure its horizontal root motion in
+    // figure space so the game can supply the actual world position.
+    idle.setEffectiveWeight(0);
+    action.time=0;mixer.update(0);
+    const start=root.worldToLocal(hips.getWorldPosition(new T.Vector3()));
+    action.time=walk.duration;mixer.update(0);
+    travel.copy(root.worldToLocal(hips.getWorldPosition(new T.Vector3()))).sub(start);
+    travel.y=0;
+    action.time=0;
+  }
   const turn=new T.Quaternion();
   return {root,update(phase=0,energy=0) {
     if(action) {
-      action.time=((phase/(Math.PI*2)%1)+1)%1*walk.duration;
+      const cycle=((phase/(Math.PI*2)%1)+1)%1;
+      action.time=cycle*walk.duration;
       const weight=Math.max(0,Math.min(1,energy));
       action.setEffectiveWeight(weight);idle.time=0;idle.setEffectiveWeight(1-weight);
       mixer.update(0);
+      wrapper.position.copy(restPosition).addScaledVector(travel,-cycle*weight);
       return;
     }
     for(const {bone,axis,base,factor} of joints) {

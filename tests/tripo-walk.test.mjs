@@ -39,4 +39,17 @@ for(const sex of ['hombre','mujer']) test('Tripo walk animates independent '+sex
   a.root.updateMatrixWorld(true);
   const bounds=new T.Box3().setFromObject(a.root);
   assert.ok(bounds.max.y>1.2 && bounds.max.y<2.3);
+  let hips;
+  a.root.traverse(o=>{if(o.isBone && /Hips$/i.test(o.name))hips=o;});
+  assert.ok(hips);
+  a.update(0,1);
+  const start=hips.getWorldPosition(new T.Vector3());
+  for(let i=1;i<=64;i++) {
+    a.update(i*Math.PI/32,1);
+    const point=hips.getWorldPosition(new T.Vector3());
+    assert.ok(Math.hypot(point.x-start.x,point.z-start.z)<.15,'root motion must stay in place');
+  }
+  a.update(0,0);
+  const idle=hips.getWorldPosition(new T.Vector3());
+  assert.ok(Math.hypot(idle.x-start.x,idle.z-start.z)<1e-5);
 });

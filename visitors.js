@@ -1,5 +1,5 @@
 import {loadWalkingSource} from './walking-models.js';
-import {makeHistoricalFigure} from './figura-historica.js?v=tripo-walk-1';
+import {makeHistoricalFigure} from './figura-historica.js?v=walk-sync-1';
 import * as T from 'three';
 import {colors} from './appearance.js';
 import {mergeRigidParts} from './rigid-parts.js';
