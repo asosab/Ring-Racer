@@ -14,6 +14,7 @@ import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
 import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-3';
 import {bakeHistoricalFigure} from './figura-historica.js?v=character-proportions-1';
+import {keepMainComponent,relaxArms} from './single-figure.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
 import { createSocialUI } from './social-ui.js?v=api-only-1';
@@ -410,15 +411,18 @@ const sparkSources=[-18,-8,4,13].map((x,i)=>{
   burst.visible=false;
   return {burst,particles};
 });
-loadTripo('nino-espectador').then(source=>{
-  const figure=fitTripo(source,{height:1.22,yaw:0}).root;
-  for(const [i,child] of children.entries()) {
-    child.clear();
-    const copy=figure.clone(true);
-    if(i%2) copy.scale.setScalar(1.10/1.22);
-    child.add(copy);
-  }
-}).catch(()=>{ /* Conserva las figuras infantiles de respaldo. */ });
+for(const [sex,name,height] of [[0,'nino-espectador',1.22],[1,'nina-espectadora',1.22]]) {
+  loadTripo(name).then(source=>{
+    source.scene.traverse(o=>{
+      if(o.isMesh) o.geometry=sex===0?keepMainComponent(o.geometry):relaxArms(o.geometry);
+    });
+    const figure=fitTripo(source,{height,yaw:-Math.PI/2}).root;
+    for(const [i,child] of children.entries()) {
+      if(i%2!==sex) continue;
+      child.clear();child.add(figure.clone(true));
+    }
+  }).catch(()=>{ /* Conserva las figuras infantiles de respaldo. */ });
+}
 function drawSparks(events, time) {
   sparkSources.forEach(({burst,particles},i)=>{
     const event=events.findLast(e=>e.source===i && time-e.at>=0 && time-e.at<.8);
