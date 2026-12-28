@@ -4,6 +4,11 @@ import {mergeRigidParts} from './rigid-parts.js';
 export const ALTILLO_RISE=1.72;
 export const ALTILLO_FLOOR=2.56;
 export const ALTILLO_HEIGHT=6.27;
+// La cumbrera y los aleros comparten el mismo perfil en ambas escenas.
+export const ALTILLO_ROOF={ridge:-1.325,top:6.45,back:-6.65,front:4.05,pitch:.24};
+export function altilloRoofHeight(v) {
+  return ALTILLO_ROOF.top-Math.abs(v-ALTILLO_ROOF.ridge)*Math.tan(ALTILLO_ROOF.pitch);
+}
 export const ALTILLO_BACK=1.45, ALTILLO_FRONT=3.55;
 const START=-8.75, LANDING=-7.65, DECK=-4.2, END=8.7, COUNT=16;
 const RUN=(DECK-LANDING)/(COUNT-1), RISE=ALTILLO_FLOOR/COUNT;
@@ -63,6 +68,24 @@ export function createAltilloBase() {
   }
   box(plaster,0,ALTILLO_RISE/2,-2.3,17.35,ALTILLO_RISE,7.6);
   box(stone,0,.10,-2.3,17.5,.20,7.7);
+  // El muro sigue las dos aguas hasta la cubierta, incluyendo los hastiales.
+  const wallProfile=new T.Shape();
+  wallProfile.moveTo(6.1,ALTILLO_RISE-.01);
+  wallProfile.lineTo(-1.5,ALTILLO_RISE-.01);
+  wallProfile.lineTo(-1.5,altilloRoofHeight(1.5)-.08);
+  wallProfile.lineTo(-ALTILLO_ROOF.ridge,ALTILLO_ROOF.top-.08);
+  wallProfile.lineTo(6.1,altilloRoofHeight(-6.1)-.08);
+  wallProfile.closePath();
+  const wall=new T.Mesh(new T.ExtrudeGeometry(wallProfile,{depth:17.35,bevelEnabled:false}),plaster);
+  wall.rotation.y=Math.PI/2;wall.position.x=-17.35/2;root.add(wall);
+  const darkWood=new T.MeshStandardMaterial({color:0x503525,roughness:.9});
+  // Puertas y marcos apoyados en la fachada, detrás del corredor.
+  for(let u=DECK+.85;u<END-.5;u+=2.1) {
+    box(darkWood,u,ALTILLO_FLOOR+1.05,1.51,.98,2.1,.10);
+    for(const dx of [-.54,.54]) box(wood,u+dx,ALTILLO_FLOOR+1.08,1.56,.10,2.18,.14);
+    box(wood,u,ALTILLO_FLOOR+2.17,1.56,1.18,.13,.15);
+    for(const dx of [-.28,0,.28]) box(wood,u+dx,ALTILLO_FLOOR+1.05,1.57,.035,1.98,.06);
+  }
   box(stone,(DECK+END)/2,ALTILLO_FLOOR-.10,(ALTILLO_BACK+ALTILLO_FRONT)/2,
     END-DECK,.20,ALTILLO_FRONT-ALTILLO_BACK);
   // El muro bajo queda dentro del solar, bajo el borde del balcón.
@@ -84,28 +107,35 @@ export function createAltilloBase() {
   }
   const front=ALTILLO_FRONT-.08;
   const rails=new T.Group();rails.name='baranda-procedural';root.add(rails);
-  const top=box(wood,(DECK+END)/2,ALTILLO_FLOOR+.92,front,END-DECK,.085,.085,rails);
+  box(wood,(DECK+END)/2,ALTILLO_FLOOR+.92,front,END-DECK,.085,.085,rails);
   box(wood,(DECK+END)/2,ALTILLO_FLOOR+.14,front,END-DECK,.065,.065,rails);
   for(let u=DECK;u<=END;u+=.27) box(wood,u,ALTILLO_FLOOR+.52,front,.055,.78,.055,rails);
   for(const u of [DECK,END]) box(wood,u,ALTILLO_FLOOR+.47,front,.13,.94,.13);
   rail([END,ALTILLO_FLOOR+.92,ALTILLO_BACK],[END,ALTILLO_FLOOR+.92,front]);
   for(let v=ALTILLO_BACK;v<front;v+=.26) box(wood,END,ALTILLO_FLOOR+.46,v,.055,.92,.055);
-  // El alero protege el balcón. Los horcones quedan sobre el borde del corredor.
-  const roof=box(tile,(START+END)/2,5.72,2.62,END-START+.5,.16,2.55);
-  roof.rotation.x=.24;
+  // Las dos aguas cubren el edificio completo y el corredor de una sola pieza.
+  const {ridge,top,back,front:roofFront,pitch}=ALTILLO_ROOF;
+  for(const edge of [back,roofFront]) {
+    const middle=(ridge+edge)/2;
+    const roof=box(tile,(START+END)/2,altilloRoofHeight(middle),middle,
+      END-START+.6,.16,Math.abs(edge-ridge)/Math.cos(pitch));
+    roof.rotation.x=Math.sign(edge-ridge)*pitch;
+  }
+  box(tile,(START+END)/2,top+.035,ridge,END-START+.6,.16,.23);
   const clay=[0x99543a,0xa65b3e,0x88472f,0x9e5035].map(color=>
     new T.MeshStandardMaterial({color,roughness:.93}));
   const barrel=new T.CylinderGeometry(.125,.14,.46,8,1,true,Math.PI/2,Math.PI);
   for(let i=0,u=START-.15;u<END+.2;u+=.245,i++) {
-    for(let j=0;j<6;j++) {
-      const v=1.53+j*.425;
-      const y=5.72-(v-2.62)*Math.tan(.24)+.075;
+    for(let j=0;j<25;j++) {
+      const v=back+.23+j*(roofFront-back-.46)/24;
+      const y=altilloRoofHeight(v)+.075;
       const piece=new T.Mesh(barrel,clay[(i*7+j*3+Math.floor(i/4))%clay.length]);
-      piece.position.set(u,y,v);piece.rotation.x=Math.PI/2+.24;root.add(piece);
+      piece.position.set(u,y,v);piece.rotation.x=Math.PI/2+Math.sign(v-ridge)*pitch;root.add(piece);
     }
   }
-  for(let u=DECK+.12;u<=END;u+=2.1) box(wood,u,4.02,front,.15,2.9,.15);
-  box(wood,(START+END)/2,5.37,front,END-START,.16,.18);
+  const beamY=altilloRoofHeight(front)-.15;
+  for(let u=DECK+.12;u<=END;u+=2.1) box(wood,u,(ALTILLO_FLOOR+beamY)/2,front,.15,beamY-ALTILLO_FLOOR,.15);
+  box(wood,(START+END)/2,beamY,front,END-START,.16,.18);
   mergeRigidParts(root);
   return root;
 }

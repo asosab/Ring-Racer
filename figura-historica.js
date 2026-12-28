@@ -128,5 +128,8 @@ export function bakeHistoricalFigure(source,choice={}) {
     geometry.computeBoundingSphere();
     result.add(new T.Mesh(geometry,o.material));
   });
+  // La pose final puede desplazar los pies respecto de la caja de reposo.
+  const posedBounds=new T.Box3().setFromObject(result,true);
+  if(!posedBounds.isEmpty()) result.position.y=-posedBounds.min.y;
   return result;
 }

@@ -1,6 +1,5 @@
 import {sortijaSpectator,sortijaFocus} from './spectator-view.js';
 import {RaceMotion} from './race-motion.js?v=motion-1';
-import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {streetView} from './street-movement.js';
 import {createMouseLook} from './mouse-look.js';
 import { appearance } from './appearance.js';
@@ -13,8 +12,8 @@ import { createPlayerProfile } from './player-profile.js?v=shared-2';
 import { makeMountedRider,loadRiderSource } from './mounted-rider.js?v=character-proportions-1';
 import {loadTripo,fitBuilding,fitTripo} from './centro-modelos.js';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=balcon-3';
-import {bakeHistoricalFigure} from './figura-historica.js?v=character-proportions-1';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight} from './altillo-historico.js?v=roof-ground-1';
+import {bakeHistoricalFigure} from './figura-historica.js?v=roof-ground-1';
 import {keepMainComponent,relaxArms} from './single-figure.js';
 import { horseDesigns, makeHorse, bindHorse, horseAnimator } from './horse-models.js?v=race-2';
 import { mergeRigidParts } from './rigid-parts.js';
@@ -183,35 +182,6 @@ function house(x, z, width, depth, height, color, altillo = false, facing = 1) {
   mergeRigidParts(p);
   return p;
 }
-// Casa Arenales: the raised street gallery sits under the continuous tiled roof.
-function altilloBeni() {
-  const p=group(scene); p.position.set(0,ALTILLO_RISE,-10.85);
-  p.userData.dynamicScene=true;
-  box(p,plaster,0,1.92,-1.05,17,2.55,4.9);
-  box(p,0xb9a38a,0,.39,2.45,17,.76,2.1);
-  box(p,0xc5ae8c,0,.78,2.45,17,.10,2.1);
-  for(let x=-8.5;x<=8.51;x+=2.125) {
-    box(p,wood,x,1.96,3.35,.17,2.4,.17);
-    box(p,0x84664a,x,2.98,3.35,.29,.23,.29);
-    const wx=x+1.05;
-    if(wx<8.3) {
-      box(p,darkWood,wx,1.85,1.47,.93,2.02,.12);
-      for(let k=-2;k<=2;k++) box(p,wood,wx+k*.16,1.87,1.55,.045,1.82,.06);
-    }
-  }
-  box(p,wood,0,1.72,3.35,17,.10,.12);
-  box(p,wood,0,.96,3.35,17,.09,.11);
-  for(let x=-8.35;x<8.4;x+=.27) {
-    box(p,wood,x,1.34,3.35,.055,.72,.055);
-  }
-  for(let i=0;i<4;i++) {
-    box(p,0xbba58a,-8.85,.10+i*.095,2.55,.55,.20+i*.19,1.35);
-  }
-  roof(p,17,7.1,3.18,tile);
-  mergeRigidParts(p);
-  return p;
-}
-const altilloFallback=altilloBeni();
 const altilloBase=createAltilloBase();
 altilloBase.position.z=-8.55;altilloBase.userData.dynamicScene=true;scene.add(altilloBase);
 loadTripo('altillo-baranda-tripo').then(g=>addAltilloTripoRails(altilloBase,g.scene)).catch(()=>{});
@@ -229,12 +199,6 @@ function replaceBuilding(fallback,source,dimensions) {
   placement.position.copy(fallback.position);placement.quaternion.copy(fallback.quaternion);
   placement.add(model);fallback.visible=false;
 }
-loadTripo('altillo-beni-rectangular-tripo').then(g=>{
-  const placement=group(scene);
-  placement.position.copy(altilloFallback.position);
-  placement.position.z+=2.3;
-  placement.add(createAltilloFacade(T,g.scene));altilloFallback.visible=false;
-}).catch(()=>{});
 loadTripo('casa-crucena-tripo').then(g=>{
   for(const house of historicHouses) replaceBuilding(house.fallback,g.scene,house);
 }).catch(()=>{});

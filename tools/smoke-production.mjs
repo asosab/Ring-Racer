@@ -33,11 +33,11 @@ try {
     assert.ok(!landing.includes(marker),'La galería debe estar sólo en la landing del evento: '+marker);
   }
   const scene=await (await get(pages,'centro.js')).text();
-  assert.ok(scene.includes('altillo-beni-rectangular-tripo'),'La fachada actualizada aún no está publicada');
+  assert.ok(scene.includes('roof-ground-1'),'La cubierta actualizada aún no está publicada');
   const camera=await (await get(pages,'centro-camara.js')).text();
-  assert.ok(camera.includes('centroCameraPose') && scene.includes('head-ground-1'),'Falta el límite de altura de cámara');
+  assert.ok(camera.includes('centroCameraPose') && scene.includes('roof-ground-1'),'Falta el límite de altura de cámara');
   const altillo=await (await get(pages,'altillo-historico.js')).text();
-  assert.ok(altillo.includes('moveAltillo') && altillo.includes('altilloSurface'),'Falta la navegación del balcón');
+  assert.ok(altillo.includes('moveAltillo') && altillo.includes('altilloSurface') && altillo.includes('altilloRoofHeight'),'Falta la navegación del balcón');
   for(const name of ['altillo-baranda-tripo','altillo-beni-rectangular-tripo','altillo-fachada-tripo','altillo-historico-tripo','casa-crucena-tripo','jinete-hombre-historico','jinete-mujer-historica','sombrero-sao-tripo','mamanuela-camba-rig','papa-noel-camba-rig']) {
     const data=await firstBytes(pages,'assets/'+name+'.glb',4);
     assert.equal(String.fromCharCode(...data.slice(0,4)),'glTF',name);

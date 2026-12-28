@@ -1,5 +1,4 @@
 import {bloqueaPlaza24} from './plaza-24.js';
-import {createAltilloFacade} from './altillo-facade.js?v=balcon-3';
 import {loadWalkingSource} from './walking-models.js';
 import {gameApiUrl} from './game-api.js?v=shared-2';
 import * as T from 'three';
@@ -9,9 +8,9 @@ import {createCentroEscenarios,createFacadeLayout} from './centro-escenarios.js'
 import {createNavigation,roadWidth} from './centro-navegacion.js';
 import {makeHorse,horseDesigns,horseAnimator} from './horse-models.js';
 import {makeMountedRider,loadRiderSource} from './mounted-rider.js';
-import {makeHistoricalFigure} from './figura-historica.js?v=walk-sync-1';
+import {makeHistoricalFigure,bakeHistoricalFigure} from './figura-historica.js?v=roof-ground-1';
 import {loadSharedCharacter} from './tripo-assets.js';
-import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
+import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=roof-ground-1';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
 import {createSocialRoom} from './social-client.js?v=shared-2';
 import {createCentroPresencia} from './centro-presencia.js?v=walk-sync-1';
@@ -53,44 +52,9 @@ function roadsMesh(roads) {
 }
 
 // Interpretación de la casona y su corredor exterior, junto a la calle Beni.
-function altillo(x,z,source,rail) {
+function altillo(x,z,rail) {
   const root=new T.Group();root.position.set(x,0,z);root.rotation.y=-Math.PI/2;scene.add(root);
   const base=createAltilloBase();root.add(base);addAltilloTripoRails(base,rail);
-  const fallback=new T.Group();fallback.position.set(0,ALTILLO_RISE,-2.3);root.add(fallback);
-  const mats=new Map();
-  function box(color,x,y,z,w,h,d) {
-    if(!mats.has(color))mats.set(color,new T.MeshLambertMaterial({color}));
-    const m=new T.Mesh(new T.BoxGeometry(w,h,d),mats.get(color));
-    m.position.set(x,y,z);fallback.add(m);return m;
-  }
-  box(0xdac5a1,0,1.75,-.8,17,3.5,5.8);
-  box(0xb49a76,0,.37,2.65,17.5,.74,2.4);
-  box(0x725039,0,3.3,3.55,17.5,.18,.22);
-  for(let a=-8.4;a<=8.4;a+=2.1) {
-    box(0x715139,a,1.98,3.55,.17,2.5,.17);
-    box(0x866344,a,3.04,3.55,.34,.20,.34);
-    box(0x866344,a,2.88,3.55,.25,.12,.25);
-    box(0x866344,a,.86,3.55,.26,.20,.26);
-    if(a<8)box(0x523729,a+1.05,1.88,2.14,.95,2.1,.10);
-    if(a<8) {
-      box(0x846044,a+1.05,2.97,2.19,1.15,.14,.18);
-      for(const dx of [-.53,.53])box(0x846044,a+1.05+dx,1.88,2.19,.10,2.2,.17);
-      for(const dx of [-.28,0,.28])box(0x725039,a+1.05+dx,1.88,2.20,.035,1.98,.07);
-    }
-  }
-  box(0x715139,0,1.65,3.55,17,.10,.12);
-  for(let a=-8.3;a<8.3;a+=.4) {
-    box(0x715139,a,1.2,3.55,.06,.8,.06);
-    box(0x866344,a,1.32,3.55,.095,.15,.095);
-  }
-  for(const side of [-1,1]) {
-    const roof=box(0x9b5137,0,3.9,side*1.85,18,.18,4.1);
-    roof.rotation.x=side*.28;
-  }
-  box(0x84462e,0,4.47,0,18,.18,.24);
-  mergeRigidParts(fallback);
-  const model=source && createAltilloFacade(T,source);
-  if(model) {model.position.y+=ALTILLO_RISE;root.add(model);fallback.visible=false;}
 }
 function sortijaMarker() {
   const group=new T.Group();scene.add(group);
@@ -159,11 +123,10 @@ async function loadModels() {
       map.colorSpace=T.SRGBColorSpace;models.facadeTextures[i]=map;
     } catch { /* Se usan vanos procedurales si falta la textura. */ }
   }));
-  for(const [key,path] of Object.entries({altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb',estatua:'./assets/ignacio-warnes-tripo.glb'})) {
+  for(const [key,path] of Object.entries({kiosco:'./assets/kiosco-plaza-tripo.glb',estatua:'./assets/ignacio-warnes-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
 
-  if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
   await Promise.all([variants,textures,corners]);
   if(!Object.keys(models).some(k=>k.startsWith('facade-'))) {
@@ -179,7 +142,7 @@ async function start() {
   const facades=createFacadeLayout(roads,{landmarks:[...data.landmarks,altilloPlace,CATEDRAL]});
   const nav=createNavigation(roads,data.landmarks,facades);
   const scenery=createCentroEscenarios(T,scene,{landmarks:data.landmarks,facades,models,evitarObstaculos:zonaCatedral});
-  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.altillo,models.rail);sortijaMarker();
+  roadsMesh(roads);altillo(altilloPlace.x,altilloPlace.z,models.rail);sortijaMarker();
   const catedral=crearCatedral(T,scene,canvas);catedral.cargarExterior();
   const profile=createPlayerProfile();
   const actor=new T.Group();scene.add(actor);
@@ -204,19 +167,20 @@ async function start() {
     }
   }
   buildHorse();
-  for(const [i,z] of [2,7,12].entries()) {
+  for(const [i,z] of [3.6,7,9.1].entries()) {
     if(i===0) {
       loadSharedCharacter('mamanuela').then(g=>{
         const figure=fitTripo(g,{height:1.72,yaw:-Math.PI/2});
-        figure.root.position.set(-1.5,ALTILLO_FLOOR,z);scene.add(figure.root);
+        const bounds=new T.Box3().setFromObject(figure.root,true);
+        figure.root.position.set(-1.5,ALTILLO_FLOOR-bounds.min.y,z);scene.add(figure.root);
       }).catch(()=>{});
       continue;
     }
     const sex=i===1?'hombre':'mujer';
-    const figure=makeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
+    const figure=bakeHistoricalFigure(figures[sex],{sex,color:i===1?'crema':'rojo'});
     if(!figure) continue;
-    figure.root.position.set(-1.5,ALTILLO_FLOOR,z);figure.root.rotation.y=Math.PI;
-    scene.add(figure.root);
+    const placement=new T.Group();placement.position.set(-1.5,ALTILLO_FLOOR,z);
+    placement.rotation.y=Math.PI;placement.add(figure);scene.add(placement);
   }
   const walker=new T.Group(),walkerFallback=new T.Group();scene.add(walker);walker.add(walkerFallback);
   const clothes=new T.MeshLambertMaterial({color:0x52745a});
