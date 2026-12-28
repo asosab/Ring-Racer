@@ -344,10 +344,13 @@ async function start() {
     yaw=Math.PI;
     cameraControls.setYaw(yaw);
   };
-  let cargandoCatedral=false;
+  let cargandoCatedral=false,vistaCatedral=false;
+  const vistaBoton=$('catedral-vista');
+  vistaBoton.onclick=()=>{vistaCatedral=!vistaCatedral;};
+  canvas.addEventListener('pointerdown',()=>{vistaCatedral=false;});
   const entrarCatedral=$('catedral-enter');
   function salirCatedral() {
-    catedral.salir();keys.clear();setMounted(false);
+    catedral.salir();vistaCatedral=false;keys.clear();setMounted(false);
     [x,z]=CATEDRAL_ENTRADA;
     cameraControls.setYaw(Math.atan2(18.9-z,-181.5-x));
     $('notice').textContent='Saliste de la catedral hacia la plaza.';
@@ -373,7 +376,7 @@ async function start() {
     balcony=false;$('balcony').textContent='Subir al Altillo';
     dest=places[Number(select.value)];
     if(dest.id===CATEDRAL.id) {
-      setMounted(false);[x,z]=CATEDRAL_ENTRADA;
+      setMounted(false);[x,z]=CATEDRAL_ENTRADA;vistaCatedral=true;
       yaw=Math.atan2(CATEDRAL.z-z,CATEDRAL.x-x);cameraControls.setYaw(yaw);
       $('notice').textContent='Llegaste a la entrada. Podés entrar a la catedral.';return;
     }
@@ -386,7 +389,10 @@ async function start() {
     const dt=Math.min(.05,(now-previous)/1000);previous=now;
     const steer=Number(keys.has('right'))-Number(keys.has('left'));
     if(catedral.inside && relayRace?.phase==='running') salirCatedral();
-    cameraControls.setEnabled(!catedral.inside && !document.querySelector('dialog[open]') && relayRace?.phase!=='running');
+    if(keys.size || catedral.inside || relayRace?.phase==='running' || !cercaDeEntrada(x,z)) vistaCatedral=false;
+    vistaBoton.disabled=catedral.inside || relayRace?.phase==='running' || !cercaDeEntrada(x,z);
+    vistaBoton.textContent=vistaCatedral?'Volver al personaje':'Ver fachada de la catedral';
+    cameraControls.setEnabled(!catedral.inside && !vistaCatedral && !document.querySelector('dialog[open]') && relayRace?.phase!=='running');
     entrarCatedral.textContent=catedral.inside?'Salir de la catedral':'Entrar a la catedral';
     entrarCatedral.disabled=cargandoCatedral || (!catedral.inside && (!cercaDeEntrada(x,z) || relayRace?.phase==='running'));
     for(const id of ['travel','mount','balcony','destination']) $(id).disabled=catedral.inside;
@@ -427,7 +433,7 @@ async function start() {
     const blend=1-Math.exp(-dt*12);
     if(ridingRace) {displayX+=(x-displayX)*blend;displayZ+=(z-displayZ)*blend;}
     else {displayX=x;displayZ=z;}
-    actor.visible=mounted;walker.visible=!mounted;
+    actor.visible=mounted && !vistaCatedral;walker.visible=!mounted && !vistaCatedral;
     const y=altilloHeight(x,z,'centro');
     actor.position.set(displayX,y,displayZ);walker.position.set(displayX,y,displayZ);
     actor.rotation.y=walker.rotation.y=-yaw;
@@ -436,6 +442,10 @@ async function start() {
     const phase=animator.update(dt,mounted&&moving?1:.05);rider.animate(phase,mounted&&moving?1:0);
     tripoHorse?.update(dt,moving?1.8:0);
     cameraControls.update({x:displayX,y,z:displayZ});
+    if(vistaCatedral) {
+      camera.position.set(CATEDRAL.x-33,45,CATEDRAL.z-91);
+      camera.lookAt(CATEDRAL.x,18,CATEDRAL.z);
+    }
     const active=(relayRace?.mode==='postas'||relayRace?.mode==='pueblo')?relayRace:(watched?.mode==='postas'||watched?.mode==='pueblo')?watched:null;
     const teamIds=new Set(active?.relay?.teams.map(t=>t.id)||[]);
     const others=remoteVisitors.filter(v=>!v.race_player || !teamIds.has(v.race_player));
