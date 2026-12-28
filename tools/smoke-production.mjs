@@ -8,7 +8,11 @@ async function get(base,path) {
   return response;
 }
 async function firstBytes(base,path,count) {
-  const response=await get(base,path), reader=response.body.getReader();
+  const response=await fetch(new URL(path,base),{
+    headers:{Range:'bytes=0-'+(count-1)},signal:AbortSignal.timeout(30000),cache:'no-store'
+  });
+  assert.ok(response.status===200 || response.status===206,path+' respondió '+response.status);
+  const reader=response.body.getReader();
   const bytes=[];
   try {
     while(bytes.length<count) {
@@ -16,7 +20,7 @@ async function firstBytes(base,path,count) {
       if(done) break;
       bytes.push(...value.slice(0,count-bytes.length));
     }
-  } finally {await reader.cancel();}
+  } finally {void reader.cancel().catch(()=>{});}
   return Uint8Array.from(bytes);
 }
 try {
