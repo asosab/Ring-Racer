@@ -86,6 +86,14 @@ export function createAltilloBase() {
     box(wood,u,ALTILLO_FLOOR+2.17,1.56,1.18,.13,.15);
     for(const dx of [-.28,0,.28]) box(wood,u+dx,ALTILLO_FLOOR+1.05,1.57,.035,1.98,.06);
   }
+  // Ventanas sobre el muro que acompaña la escalera.
+  for(const u of [-7.7,-5.65]) {
+    const y=3.65;
+    box(darkWood,u,y,1.51,.88,1.35,.10);
+    for(const dx of [-.49,.49]) box(wood,u+dx,y,1.56,.10,1.52,.14);
+    for(const dy of [-.72,.72]) box(wood,u,y+dy,1.56,1.08,.10,.16);
+    for(const dx of [-.22,0,.22]) box(wood,u+dx,y,1.58,.045,1.32,.07);
+  }
   box(stone,(DECK+END)/2,ALTILLO_FLOOR-.10,(ALTILLO_BACK+ALTILLO_FRONT)/2,
     END-DECK,.20,ALTILLO_FRONT-ALTILLO_BACK);
   // El muro bajo queda dentro del solar, bajo el borde del balcón.
@@ -134,6 +142,10 @@ export function createAltilloBase() {
     }
   }
   const beamY=altilloRoofHeight(front)-.15;
+  for(const u of [-8.5,-5.4]) {
+    const floor=altilloSurface(u,front)??0;
+    box(wood,u,(floor+beamY)/2,front,.15,beamY-floor,.15);
+  }
   for(let u=DECK+.12;u<=END;u+=2.1) box(wood,u,(ALTILLO_FLOOR+beamY)/2,front,.15,beamY-ALTILLO_FLOOR,.15);
   box(wood,(START+END)/2,beamY,front,END-START,.16,.18);
   mergeRigidParts(root);
