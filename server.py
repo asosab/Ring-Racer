@@ -282,7 +282,7 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, sqlite3.Error):
                 return self.reply({"error": "No se pudo cargar el perfil"}, 503)
         if path.path == "/api/status":
-            return self.reply({"mode": "shared", "race_revision": "pueblo-1"})
+            return self.reply({"mode": "shared", "race_revision": "pueblo-1", "chat_revision": "spatial-1"})
         if path.path == "/api/world":
             return self.reply(WORLD)
         if path.path == "/api/world/places":
@@ -335,7 +335,7 @@ class Handler(SimpleHTTPRequestHandler):
                         SOCIAL.send(str(data.get("id", "")), data.get("text", ""))
                     else:
                         SOCIAL.visitors.pop(str(data.get("id", "")), None)
-                    return self.reply(SOCIAL.snapshot())
+                    return self.reply(SOCIAL.snapshot(str(data.get("id", ""))[:80] if path != "/api/social-leave" else None))
                 except (ValueError, TypeError, AttributeError):
                     return self.reply({"error": "Datos del visitante o mensaje inválidos"}, 400)
                 except (OSError, sqlite3.Error):

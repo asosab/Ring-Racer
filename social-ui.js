@@ -1,6 +1,6 @@
 import {movementDirection,movementKeys} from './street-movement.js';
 import {altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
-import {createSocialRoom} from './social-client.js?v=shared-2';
+import {createSocialRoom} from './social-client.js?v=spatial-1';
 
 export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onVisitors}) {
   const $=id=>document.getElementById(id);
@@ -42,7 +42,7 @@ export function createSocialUI({profile,isRacing,getAppearance,getRacePlayer,onV
       const feedback=$('chat-feedback');
       feedback.textContent='No se pudo conectar al juego compartido.';
     }
-    else $('chat-feedback').textContent='Usá las flechas o WASD para pasear. Elegí calle o Altillo para cambiar de lugar.';
+    else $('chat-feedback').textContent='Solo ves mensajes escritos a menos de 20 m durante los últimos 30 minutos. Tus mensajes te acompañan durante ese tiempo.';
   });
   $('chat-form').addEventListener('submit',async e=>{
     e.preventDefault(); const input=$('chat-text'), text=input.value.trim(); if(!text) return;

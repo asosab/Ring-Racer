@@ -12,7 +12,7 @@ import {makeHistoricalFigure} from './figura-historica.js?v=walk-sync-1';
 import {loadSharedCharacter} from './tripo-assets.js';
 import {ALTILLO_RISE,ALTILLO_FLOOR,createAltilloBase,addAltilloTripoRails,altilloHeight,altilloWorld,moveAltillo} from './altillo-historico.js?v=balcon-3';
 import {createPlayerProfile} from './player-profile.js?v=shared-2';
-import {createSocialRoom} from './social-client.js?v=shared-2';
+import {createSocialRoom} from './social-client.js?v=spatial-1';
 import {createCentroPresencia} from './centro-presencia.js?v=walk-sync-1';
 import {createCentroCamera} from './centro-camara.js';
 import {createRelayClient} from './relay-client.js?v=shared-2';
