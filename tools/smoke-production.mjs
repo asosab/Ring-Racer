@@ -65,6 +65,17 @@ try {
   const plazaData=await (await get(pages,'plaza-24-datos.js')).text();
   assert.ok(plaza.includes('crearPlaza24') && plazaData.includes('palms'),'Falta la plaza actualizada');
   console.log('OK plaza y acceso de la catedral');
+  for(let i=1;i<=4;i++) {
+    const path='assets/fachadas/fachada-'+i+'-tripo.glb';
+    const data=await firstBytes(pages,path,4);
+    assert.equal(String.fromCharCode(...data),'glTF',path);
+    const photo=await firstBytes(pages,'assets/fachadas/fachada-'+i+'-fondo.webp',12);
+    assert.equal(String.fromCharCode(...photo.slice(0,4)),'RIFF');
+    assert.equal(String.fromCharCode(...photo.slice(8,12)),'WEBP');
+    console.log('OK fachada',i);
+  }
+  const scenery=await (await get(pages,'centro-escenarios.js')).text();
+  assert.ok(scenery.includes('varianteFachada'),'Falta la distribución de fachadas');
   const center=await (await get(pages,'centro.html')).text();
   assert.ok(center.includes('catedral-enter'),'Falta el acceso a la catedral');
   const motion=await (await get(pages,'race-motion.js')).text();

@@ -140,14 +140,29 @@ async function loadWorld() {
 }
 async function loadModels() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),models={};
-  for(const [key,path] of Object.entries({facade:'./assets/casa-crucena-tripo.glb',altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb',estatua:'./assets/ignacio-warnes-tripo.glb'})) {
+  const variants=Promise.all(Array.from({length:4},async(_,i)=>{
+    try {
+      const g=await loader.loadAsync('./assets/fachadas/fachada-'+(i+1)+'-tripo.glb');
+      models['facade-'+i]=orientFacade(g.scene);
+    } catch { /* La fachada procedural cubre una variante no disponible. */ }
+  }));
+  models.facadeTextures={};
+  const textures=Promise.all(Array.from({length:4},async(_,i)=>{
+    try {
+      const map=await new T.TextureLoader().loadAsync('./assets/fachadas/fachada-'+(i+1)+'-fondo.webp');
+      map.colorSpace=T.SRGBColorSpace;models.facadeTextures[i]=map;
+    } catch { /* Se usan vanos procedurales si falta la textura. */ }
+  }));
+  for(const [key,path] of Object.entries({altillo:'./assets/altillo-beni-rectangular-tripo.glb',kiosco:'./assets/kiosco-plaza-tripo.glb',estatua:'./assets/ignacio-warnes-tripo.glb'})) {
     try {models[key]=(await loader.loadAsync(path)).scene;} catch { /* Procedural scenery remains available. */ }
   }
 
   if(!models.altillo) {try {models.altillo=(await loader.loadAsync('./assets/altillo-historico-tripo.glb')).scene;} catch {}}
   try {models.rail=(await loader.loadAsync('./assets/altillo-baranda-tripo.glb')).scene;} catch {}
-  // Esta casa de Tripo tiene el corredor hacia +Z en su orientación original.
-  if(models.facade) models.facade=orientFacade(models.facade,0);
+  await Promise.all([variants,textures]);
+  if(!Object.keys(models).some(k=>k.startsWith('facade-'))) {
+    try {models.facade=orientFacade((await loader.loadAsync('./assets/casa-crucena-tripo.glb')).scene,0);} catch {}
+  }
   return models;
 }
 async function start() {
